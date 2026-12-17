@@ -3,98 +3,385 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Flow Check-in — Zero-Scraping Time &amp; R&amp;D Capture (Wispr Flow V1)</title>
+  <title>Flow Check-in — Daily Time &amp; Progress Capture</title>
   <link rel="stylesheet" href="styles.css?v=6" />
   <style>
+    :root {
+      --fc-bg: #f5f6f8;
+      --fc-surface: #ffffff;
+      --fc-subtle: #f8fafc;
+      --fc-border: #e6e8ee;
+      --fc-border-soft: #eef0f4;
+      --fc-text: #0f172a;
+      --fc-text-2: #475569;
+      --fc-muted: #64748b;
+      --fc-accent: #2563eb;
+      --fc-accent-soft: #eff6ff;
+    }
+
+    body {
+      background: var(--fc-bg);
+      color: var(--fc-text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      height: 60px;
+      padding: 0 22px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--fc-border);
+    }
+
+    .brand {
+      gap: 11px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0f172a 0%, #2563eb 100%);
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      color: var(--fc-text);
+    }
+
+    .brand-subtitle {
+      font-size: 11.5px;
+      color: var(--fc-muted);
+    }
+
     .v1-workspace {
       display: grid;
-      grid-template-columns: 330px 1fr;
-      gap: 12px;
-      padding: 12px;
+      grid-template-columns: 300px 1fr;
+      gap: 16px;
+      padding: 16px 20px;
       flex: 1;
       min-height: 0;
       overflow: hidden;
+      max-width: 1560px;
+      width: 100%;
+      margin: 0 auto;
     }
-    .vertical-switch {
-      display: inline-flex;
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 2px;
-      gap: 2px;
+
+    .panel {
+      background: var(--fc-surface);
+      border: 1px solid var(--fc-border);
+      border-radius: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+      overflow: hidden;
     }
-    .vertical-btn {
-      border: none;
-      background: transparent;
-      padding: 5px 10px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-secondary);
-      cursor: pointer;
-      font-family: inherit;
+
+    .sidebar-panel {
+      background: var(--fc-surface);
     }
-    .vertical-btn.active {
-      background: var(--surface);
-      color: var(--primary);
-      box-shadow: var(--shadow-sm);
+
+    .sidebar-panel .panel-body {
+      padding: 16px;
+      gap: 16px;
+    }
+
+    .section-label {
+      font-size: 11px;
       font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--fc-muted);
+      margin-bottom: 6px;
     }
-    .zero-banner {
+
+    .sidebar-block {
+      background: var(--fc-subtle);
+      border: 1px solid var(--fc-border-soft);
+      border-radius: 11px;
+      padding: 12px;
+    }
+
+    .sidebar-block-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      padding: 12px 16px;
-      background: linear-gradient(135deg, #0f172a, #1e293b);
-      color: #f8fafc;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--fc-text);
     }
-    .zero-banner h2 {
-      margin: 0 0 2px;
-      font-size: 14.5px;
+
+    .sidebar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sidebar-item {
+      background: var(--fc-surface);
+      border: 1px solid var(--fc-border-soft);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--fc-text-2);
+    }
+
+    .sidebar-item strong {
+      color: var(--fc-text);
       font-weight: 600;
     }
-    .zero-banner p {
-      margin: 0;
-      font-size: 12px;
-      color: #cbd5e1;
+
+    .sidebar-item .rd-badge {
+      margin-left: 4px;
+      vertical-align: middle;
     }
-    .zero-pills {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
+
+    .vertical-switch {
+      display: inline-flex;
+      background: #f1f5f9;
+      border: 1px solid var(--fc-border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
     }
-    .zero-pill {
-      font-size: 11px;
+
+    .vertical-btn {
+      border: none;
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12.5px;
       font-weight: 500;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: #e2e8f0;
+      color: var(--fc-text-2);
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
     }
+
+    .vertical-btn:hover {
+      color: var(--fc-text);
+    }
+
+    .vertical-btn.active {
+      background: var(--fc-surface);
+      color: var(--fc-text);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+      font-weight: 600;
+    }
+
     .v1-metrics {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      padding: 14px 16px 0;
+      gap: 12px;
+      padding: 18px 20px 0;
     }
+
+    .v1-metrics .metric-card {
+      background: var(--fc-subtle);
+      border: 1px solid var(--fc-border-soft);
+      border-radius: 11px;
+      padding: 14px 16px;
+      text-align: left;
+    }
+
+    .v1-metrics .metric-value {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--fc-text);
+      margin-bottom: 2px;
+    }
+
+    .v1-metrics .metric-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--fc-muted);
+    }
+
     .v1-draft-container {
-      padding: 14px 16px 80px;
+      padding: 16px 20px 92px;
       overflow-y: auto;
       flex: 1;
     }
+
     .v1-quick-samples {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
       gap: 6px;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
-    @media (max-width: 900px) {
-      .v1-workspace { grid-template-columns: 1fr; }
+
+    .v1-quick-samples .chip {
+      background: var(--fc-subtle);
+      border: 1px solid var(--fc-border);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      color: var(--fc-text-2);
+      transition: all 0.15s ease;
+    }
+
+    .v1-quick-samples .chip:hover {
+      background: var(--fc-accent-soft);
+      border-color: #bfdbfe;
+      color: var(--fc-accent);
+    }
+
+    .draft-card {
+      border: 1px solid var(--fc-border);
+      border-radius: 12px;
+      box-shadow: none;
+      overflow: hidden;
+    }
+
+    .draft-header {
+      padding: 14px 18px;
+      background: var(--fc-surface);
+      border-bottom: 1px solid var(--fc-border-soft);
+    }
+
+    .draft-title {
+      font-size: 14.5px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .draft-subtitle {
+      font-size: 12px;
+      color: var(--fc-muted);
+    }
+
+    .draft-table th {
+      background: var(--fc-subtle);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--fc-muted);
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--fc-border-soft);
+    }
+
+    .draft-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--fc-border-soft);
+      vertical-align: top;
+    }
+
+    .draft-hour-cell {
+      white-space: nowrap;
+    }
+
+    .draft-textarea {
+      overflow: hidden;
+      resize: none;
+      min-height: 46px;
+      line-height: 1.45;
+    }
+
+    /* Live dictation waveform */
+    .flow-waveform {
+      display: inline-flex;
+      align-items: center;
+      gap: 2.5px;
+      height: 14px;
+      margin-left: 2px;
+    }
+
+    .flow-waveform span {
+      display: block;
+      width: 2.5px;
+      height: 4px;
+      border-radius: 999px;
+      background: #60a5fa;
+      transition: height 0.15s ease;
+    }
+
+    .flow-waveform.active span {
+      animation: fcWave 0.65s ease-in-out infinite;
+    }
+    .flow-waveform.active span:nth-child(2) { animation-delay: 0.12s; }
+    .flow-waveform.active span:nth-child(3) { animation-delay: 0.24s; }
+    .flow-waveform.active span:nth-child(4) { animation-delay: 0.36s; }
+    .flow-waveform.active span:nth-child(5) { animation-delay: 0.48s; }
+
+    @keyframes fcWave {
+      0%, 100% { height: 4px; opacity: 0.55; }
+      50% { height: 14px; opacity: 1; }
+    }
+
+    .flow-mic-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .flow-mic-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+
+    .flow-mic-btn.recording {
+      background: #dc2626;
+      border-color: #ef4444;
+      color: #ffffff;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
+    }
+
+    .draft-footer-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .draft-footer {
+      padding: 14px 18px;
+      background: var(--fc-subtle);
+      border-top: 1px solid var(--fc-border-soft);
+    }
+
+    .focus-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--fc-surface);
+      border: 1px solid var(--fc-border-soft);
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .flow-input-row .flow-input {
+      font-size: 13.5px;
+    }
+
+    @keyframes fcRowFlash {
+      0% { background-color: #dbeafe; }
+      100% { background-color: transparent; }
+    }
+
+    .draft-row-just-added {
+      animation: fcRowFlash 1.4s ease-out;
+    }
+
+    @media (max-width: 960px) {
+      .v1-workspace { grid-template-columns: 1fr; padding: 12px; }
       .v1-metrics { grid-template-columns: repeat(2, 1fr); }
     }
   </style>
@@ -104,102 +391,93 @@
     <!-- Top Bar -->
     <header class="topbar">
       <div class="brand">
-        <div class="brand-icon" style="background:linear-gradient(135deg,#0f172a,#2563eb);" aria-hidden="true">FC</div>
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 7 12 12 15.5 14"></polyline>
+          </svg>
+        </div>
         <div>
-          <h1 class="brand-title">Flow Check-in <span style="font-weight:400; color:var(--text-muted);">• Wispr Flow V1</span></h1>
-          <p class="brand-subtitle">Zero-scraping, user-initiated time &amp; R&amp;D capture</p>
+          <h1 class="brand-title">Flow Check-in</h1>
+          <p class="brand-subtitle">Voice-first daily time &amp; progress capture</p>
         </div>
       </div>
 
-      <div class="vertical-switch" role="tablist" aria-label="Industry vertical">
-        <button class="vertical-btn active" data-vertical="engineering">Engineering (Asana • R&amp;D)</button>
-        <button class="vertical-btn" data-vertical="consulting">Legal &amp; Consulting (Clio • Billable)</button>
+      <div class="vertical-switch" role="tablist" aria-label="Workspace mode">
+        <button class="vertical-btn active" data-vertical="engineering">Engineering</button>
+        <button class="vertical-btn" data-vertical="consulting">Legal &amp; Consulting</button>
       </div>
 
       <div class="topbar-actions">
-        <a href="index.html" class="btn btn-ghost btn-sm" style="text-decoration:none;">
-          ← Full HEC Spec
-        </a>
         <button id="btn-focus-mode" class="btn btn-secondary btn-sm">
           Focus Mode: OFF
         </button>
         <button id="btn-demo-reminder" class="btn btn-secondary btn-sm">
-          Demo Reminder
+          Preview Nudge
         </button>
         <button id="btn-reset" class="btn btn-ghost btn-sm">Reset</button>
       </div>
     </header>
 
-    <!-- Main 2-Column Zero-Scraping Workspace -->
+    <!-- Main 2-Column Workspace -->
     <main class="v1-workspace">
-      <!-- LEFT PANEL: Zero-Scraping Controls & Task/Matter List -->
-      <aside class="panel">
+      <!-- LEFT PANEL: Preferences & Task/Matter Context -->
+      <aside class="panel sidebar-panel">
         <div class="panel-body">
-          <div class="section-label">Zero-Scraping Preferences</div>
-          <div class="kb-card" style="padding:10px;">
-            <label class="field" style="margin-bottom:10px;">
-              <span>Check-in Nudge Interval</span>
-              <select id="v1-nudge-mins">
-                <option value="30">Every 30 minutes</option>
-                <option value="45">Every 45 minutes</option>
-                <option value="60" selected>Every 1 hour (Default)</option>
-                <option value="90">Every 90 minutes</option>
-                <option value="120">Every 2 hours</option>
-              </select>
-            </label>
+          <div>
+            <div class="section-label">Preferences</div>
+            <div class="sidebar-block">
+              <label class="field" style="margin-bottom:10px;">
+                <span>Check-in Nudge Interval</span>
+                <select id="v1-nudge-mins">
+                  <option value="30">Every 30 minutes</option>
+                  <option value="45">Every 45 minutes</option>
+                  <option value="60" selected>Every 1 hour</option>
+                  <option value="90">Every 90 minutes</option>
+                  <option value="120">Every 2 hours</option>
+                </select>
+              </label>
 
-            <label class="field" style="margin-bottom:10px;">
-              <span>Hold-to-Check-In Hotkey</span>
-              <select id="v1-hotkey">
-                <option value="CapsLock">CapsLock (Default)</option>
-                <option value="Alt">Alt / Option</option>
-                <option value="Control">Ctrl</option>
-                <option value="F8">F8</option>
-              </select>
-            </label>
+              <label class="field" style="margin-bottom:10px;">
+                <span>Hold-to-Check-In Hotkey</span>
+                <select id="v1-hotkey">
+                  <option value="CapsLock">CapsLock</option>
+                  <option value="Alt">Alt / Option</option>
+                  <option value="Control">Ctrl</option>
+                  <option value="F8">F8</option>
+                </select>
+              </label>
 
-            <label class="field" style="flex-direction:row; align-items:center; justify-content:space-between; margin-bottom:0; background:var(--surface-subtle); border:1px solid var(--border); padding:8px 10px; border-radius:6px;">
-              <div>
-                <div style="font-weight:600; font-size:12px;">Focus Mode</div>
-                <div class="helper-text" style="margin:0;">Mute all check-in nudges</div>
-              </div>
-              <input id="v1-focus-checkbox" type="checkbox" style="width:16px; height:16px; cursor:pointer;" />
-            </label>
+              <label class="focus-toggle-row">
+                <div>
+                  <div style="font-weight:600; font-size:12px; color:var(--fc-text);">Focus Mode</div>
+                  <div class="helper-text" style="margin:0;">Mute check-in nudges</div>
+                </div>
+                <input id="v1-focus-checkbox" type="checkbox" style="width:16px; height:16px; cursor:pointer;" />
+              </label>
+            </div>
           </div>
 
-          <div class="kb-card">
-            <div class="kb-card-header">
-              <span id="tasks-card-title">Asana Tasks (R&amp;D Locked)</span>
+          <div class="sidebar-block">
+            <div class="sidebar-block-header">
+              <span id="tasks-card-title">Asana Tasks</span>
               <span class="mini-tag">Read-only tags</span>
             </div>
-            <div id="v1-tasks-list" class="kb-list"></div>
+            <div id="v1-tasks-list" class="sidebar-list"></div>
           </div>
 
-          <div class="kb-card">
-            <div class="kb-card-header">
+          <div class="sidebar-block">
+            <div class="sidebar-block-header">
               <span>Today's Check-ins</span>
               <span id="v1-checkin-count" class="count-badge">0/6</span>
             </div>
-            <div id="v1-checkins-list" class="kb-list"></div>
+            <div id="v1-checkins-list" class="sidebar-list"></div>
           </div>
         </div>
       </aside>
 
-      <!-- RIGHT PANEL: Zero-Scraping Banner, Telemetry & Live Draft Table -->
+      <!-- RIGHT PANEL: Metrics & Live Draft Table -->
       <section class="panel">
-        <div class="zero-banner">
-          <div>
-            <h2>Zero-Scraping Architecture — 100% User-Initiated</h2>
-            <p>Only reads what you type into the floating check-in capsule and maps it to your existing task/matter list.</p>
-          </div>
-          <div class="zero-pills">
-            <span class="zero-pill">No Screen Capture</span>
-            <span class="zero-pill">No Calendar OAuth</span>
-            <span class="zero-pill">No Slack Scraping</span>
-            <span class="zero-pill">Human Approval Gate</span>
-          </div>
-        </div>
-
         <div class="v1-metrics">
           <div class="metric-card">
             <div class="metric-value" id="m-logged">0h</div>
@@ -227,16 +505,16 @@
     </main>
   </div>
 
-  <!-- Floating Wispr Flow–Style Capsule + 60%-Opacity 30s Reminder -->
+  <!-- Floating Capsule + Gentle 30s Reminder -->
   <div id="flow-dock" class="flow-dock">
     <div id="flow-reminder" class="flow-reminder hidden" role="status" aria-live="polite">
       <div class="flow-reminder-body">
         <div class="flow-reminder-head">
-          <span class="flow-reminder-title">Gentle Check-in Reminder</span>
+          <span class="flow-reminder-title">Check-in Reminder</span>
           <button type="button" id="btn-reminder-close" class="flow-reminder-x" title="Dismiss">✕</button>
         </div>
         <p id="flow-reminder-text" class="flow-reminder-text">
-          You haven't updated anything in the past hour. Would you like to update anything?
+          You haven't logged an update in the past hour. Would you like to add one?
         </p>
         <div class="flow-reminder-actions">
           <button type="button" id="btn-reminder-update" class="flow-reminder-cta">Update now</button>
@@ -254,13 +532,16 @@
     </button>
   </div>
 
-  <!-- Floating Check-in Chat Box -->
+  <!-- Floating Check-in Input Bar -->
   <div id="flow-overlay" class="flow-overlay hidden" role="dialog" aria-label="Quick Check-in">
     <div class="flow-bar">
       <div class="flow-bar-top">
         <div class="flow-status-group">
           <span class="flow-mic-dot"></span>
-          <span id="flow-status-text" class="flow-status-text">Quick Check-in — Zero Scraping</span>
+          <span id="flow-waveform" class="flow-waveform hidden" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </span>
+          <span id="flow-status-text" class="flow-status-text">Quick Check-in</span>
         </div>
         <div class="flow-selectors">
           <select id="flow-hour-select" class="flow-select">
@@ -275,25 +556,174 @@
         </div>
       </div>
       <form id="flow-form" class="flow-input-row">
+        <button type="button" id="btn-flow-mic" class="flow-mic-btn" title="Dictate with microphone">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+            <path d="M5 10a7 7 0 0 0 14 0"></path>
+            <line x1="12" y1="19" x2="12" y2="22"></line>
+          </svg>
+        </button>
         <input
           id="flow-input"
           type="text"
           class="flow-input"
-          placeholder="What did you work on? (1 line, e.g. k6 redis load test)"
+          placeholder="Speak or type what you worked on... e.g. OAuth refresh from 2 to 3PM and billing from 3 to 3:30"
           autocomplete="off"
         />
         <button type="submit" class="flow-submit-btn">Log &amp; Match ↵</button>
       </form>
       <div class="flow-bar-footer">
-        <span>No calendar or Slack scraped — matched strictly from what you type.</span>
-        <span>Press Esc to close</span>
+        <span>Supports single or multiple time ranges (e.g. "at 2PM" or "from 2 to 3PM and 3 to 3:30")</span>
+        <span>Esc to close</span>
       </div>
     </div>
   </div>
 
   <script>
     (function () {
-      const HOURS = ["09:00", "10:00", "11:00", "14:00", "15:00", "16:00"];
+      const DEFAULT_HOURS = ["09:00", "10:00", "11:00", "14:00", "15:00", "16:00"];
+
+      function minsToHHMM(totalMins) {
+        const clamped = ((totalMins % 1440) + 1440) % 1440;
+        const h = Math.floor(clamped / 60);
+        const m = clamped % 60;
+        return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+      }
+
+      function hhmmToMins(hhmm) {
+        const [h, m] = hhmm.split(":").map(Number);
+        return h * 60 + (m || 0);
+      }
+
+      function formatDuration(hours) {
+        return `${Number(hours.toFixed(2))}h`;
+      }
+
+      function toMinutes(hourStr, minStr, meridiem, fallbackMeridiem) {
+        let h = parseInt(hourStr, 10);
+        const m = minStr ? parseInt(minStr, 10) : 0;
+        const mer = meridiem ? meridiem.toLowerCase() : null;
+        if (mer === "am") {
+          h = h === 12 ? 0 : h;
+        } else if (mer === "pm") {
+          h = h === 12 ? 12 : h + 12;
+        } else if (fallbackMeridiem === "pm" && h >= 1 && h <= 11) {
+          h += 12;
+        } else if (fallbackMeridiem === "am" && h === 12) {
+          h = 0;
+        } else if (h >= 1 && h <= 6) {
+          // Workday heuristic: bare 1..6 means 13:00..18:00
+          h += 12;
+        }
+        return h * 60 + m;
+      }
+
+      function parseSingleTimeRange(text) {
+        if (!text) return null;
+        // 1. Time range: "from 2 to 3PM", "2-3pm", "3 to 3:30", "14:00 - 15:30"
+        const rangeRe = /\b(?:from\s+)?(2[0-3]|1\d|0?[1-9])(?::([0-5]\d))?\s*(am|pm)?\s*(?:to|until|til|-|–|—)\s*(2[0-3]|1\d|0?[1-9])(?::([0-5]\d))?\s*(am|pm)?\b/i;
+        const rm = text.match(rangeRe);
+        if (rm) {
+          const [, h1, m1, mer1, h2, m2, mer2] = rm;
+          // Avoid matching hyphenated IDs like "AS-101" or "1-2" without context unless meridiem/colon/from/to is present
+          const hasTimeCue = Boolean(mer1 || mer2 || m1 || m2 || /\b(?:from|to|until|til)\b/i.test(rm[0]));
+          if (hasTimeCue) {
+            const endMer = mer2 ? mer2.toLowerCase() : null;
+            let startMin = toMinutes(h1, m1, mer1, endMer);
+            let endMin = toMinutes(h2, m2, mer2, mer1 ? mer1.toLowerCase() : null);
+            // Handle cross-noon like "from 11 to 1pm" where start should stay 11:00 AM
+            if (!mer1 && endMer === "pm" && startMin >= endMin) {
+              startMin = toMinutes(h1, m1, "am", null);
+            }
+            if (endMin > startMin && endMin - startMin <= 12 * 60) {
+              const duration = (endMin - startMin) / 60;
+              return {
+                start: minsToHHMM(startMin),
+                end: minsToHHMM(endMin),
+                startMin,
+                endMin,
+                duration
+              };
+            }
+          }
+        }
+
+        // 2. Single explicit AM/PM: "2PM", "2:30 pm", "10am"
+        const ampm = text.match(/\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b/i);
+        if (ampm) {
+          const startMin = toMinutes(ampm[1], ampm[2], ampm[3], null);
+          const endMin = startMin + 60;
+          return {
+            start: minsToHHMM(startMin),
+            end: minsToHHMM(endMin),
+            startMin,
+            endMin,
+            duration: 1
+          };
+        }
+
+        // 3. Single explicit HH:MM: "14:00", "09:30", "3:30"
+        const hhmm = text.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+        if (hhmm) {
+          const startMin = toMinutes(hhmm[1], hhmm[2], null, null);
+          const endMin = startMin + 60;
+          return {
+            start: minsToHHMM(startMin),
+            end: minsToHHMM(endMin),
+            startMin,
+            endMin,
+            duration: 1
+          };
+        }
+
+        // 4. Preposition + bare hour: "at 2", "@ 3", "at 14"
+        const bare = text.match(/\b(?:at|@)\s*(2[0-3]|1\d|0?[1-9])\b/i);
+        if (bare) {
+          const startMin = toMinutes(bare[1], null, null, null);
+          const endMin = startMin + 60;
+          return {
+            start: minsToHHMM(startMin),
+            end: minsToHHMM(endMin),
+            startMin,
+            endMin,
+            duration: 1
+          };
+        }
+
+        return null;
+      }
+
+      function parseCheckInSegments(rawText) {
+        const trimmed = (rawText || "").trim();
+        if (!trimmed) return [];
+
+        // Try splitting into multiple clauses only when at least 2 clauses contain their own time expression
+        const splitters = [
+          /\s*(?:;|\n)+\s*/,
+          /,?\s+\b(?:and\s+then|and|then)\b\s+/i,
+          /,\s+/
+        ];
+
+        let clauses = [trimmed];
+        for (const sep of splitters) {
+          const next = [];
+          for (const c of clauses) {
+            const parts = c.split(sep).map((s) => s.trim()).filter(Boolean);
+            const timedParts = parts.filter((p) => parseSingleTimeRange(p) !== null);
+            if (parts.length > 1 && timedParts.length >= 2) {
+              next.push(...parts);
+            } else {
+              next.push(c);
+            }
+          }
+          clauses = next;
+        }
+
+        return clauses.map((clause) => ({
+          text: clause,
+          time: parseSingleTimeRange(clause)
+        }));
+      }
 
       const VERTICALS = {
         engineering: {
@@ -309,15 +739,13 @@
             { id: "AS-305", name: "API Rate Limiter Benchmark", tag: "R&D Qualified", keywords: ["rate limiter", "benchmark", "redis", "k6", "burst", "p99"] },
             { id: "AS-410", name: "Onboarding Docs & Runbook Update", tag: "Non-R&D", keywords: ["onboarding", "runbook", "runbk", "docs", "readme"] }
           ],
-          initialCheckIns: {
-            "09:00": "k6 redis burst load tst + p99 profile",
-            "10:00": "login fix",
-            "11:00": "patched refresh tok lock, tests passing"
-          },
+          initialCheckIns: {},
           quickSamples: [
-            { label: "+ 14:00 Billing cleanup", hour: "14:00", text: "ran staging dry run for legacy invoice archival" },
-            { label: "+ 15:00 Two tasks (ambiguous)", hour: "15:00", text: "billing tax check + quick readme update" },
-            { label: "+ 16:00 Runbook docs", hour: "16:00", text: "runbk rollback steps documented" }
+            { label: "▶ 09:00 Rate limiter (R&D)", text: "k6 redis burst load test + p99 profile at 9am" },
+            { label: "▶ 10:00 Vague login fix", text: "login fix at 10am" },
+            { label: "▶ 14:00–15:30 Multi-task (1h + 30m)", text: "I did oauth token refresh for AS-101 from 2 to 3PM and did billing cleanup for AS-204 from 3 to 3:30" },
+            { label: "▶ 15:30–17:00 Runbook + Benchmark", text: "runbook rollback docs from 3:30 to 4 and rate limiter benchmark from 4 to 5PM" },
+            { label: "▶ 16:00 Ambiguous (2 tasks)", text: "billing tax check and readme update at 4PM" }
           ]
         },
         consulting: {
@@ -332,25 +760,23 @@
             { id: "MAT-409", name: "Q1 Client Pitch & Proposal Deck", tag: "Non-Billable", keywords: ["pitch", "proposal", "deck", "rfp"] },
             { id: "MAT-415", name: "Internal Practice Group Sync", tag: "Non-Billable", keywords: ["internal", "practice", "admin", "staffing"] }
           ],
-          initialCheckIns: {
-            "09:00": "redlined indemnity clause on acme spa",
-            "10:00": "client call",
-            "11:00": "drafted eu ai act compliance memo section 3"
-          },
+          initialCheckIns: {},
           quickSamples: [
-            { label: "+ 14:00 Acme SPA markup", hour: "14:00", text: "finalized acme purchase agreement comments" },
-            { label: "+ 15:00 Pitch deck", hour: "15:00", text: "updated q1 client proposal deck slides" },
-            { label: "+ 16:00 Practice sync", hour: "16:00", text: "internal practice staffing sync" }
+            { label: "▶ 09:00 Acme SPA redline", text: "redlined indemnity clause on acme spa at 9am" },
+            { label: "▶ 10:00 Vague client call", text: "client call at 10am" },
+            { label: "▶ 14:00–15:30 Multi-matter (1h + 30m)", text: "finalized acme purchase agreement from 2 to 3PM and updated q1 client proposal deck from 3 to 3:30" },
+            { label: "▶ 16:00 Practice sync", text: "internal practice staffing sync at 4PM" }
           ]
         }
       };
 
       const state = {
         vertical: "engineering",
+        hours: [...DEFAULT_HOURS],
         nudgeMinutes: 60,
         focusMode: false,
         hotkey: "CapsLock",
-        checkIns: {},
+        entries: [],
         rows: [],
         editedIds: new Set(),
         renderedAt: Date.now(),
@@ -360,7 +786,9 @@
         uneditedRate: null,
         flowOpen: false,
         holdTimer: null,
-        reminderInterval: null
+        reminderInterval: null,
+        testRunTimers: [],
+        lastAddedKeys: new Set()
       };
 
       const $ = (id) => document.getElementById(id);
@@ -393,12 +821,67 @@
         };
       }
 
+      function ensureHourSlot(hr) {
+        if (!hr) return;
+        if (!state.hours.includes(hr)) {
+          state.hours.push(hr);
+          state.hours.sort();
+          syncHourSelectOptions();
+        }
+      }
+
+      function syncHourSelectOptions() {
+        const sel = $("flow-hour-select");
+        const prev = sel.value;
+        sel.innerHTML = state.hours.map((h) => `<option value="${h}">${h}</option>`).join("");
+        if (state.hours.includes(prev)) sel.value = prev;
+      }
+
+      function upsertEntry(start, end, duration, text) {
+        const startMin = hhmmToMins(start);
+        const endMin = hhmmToMins(end);
+        const key = `${start}-${end}`;
+        // Replace any existing entry with the same start time (e.g. overwriting an existing 10:00 or 14:00 slot)
+        state.entries = state.entries.filter((e) => e.start !== start && e.key !== key);
+        state.entries.push({ key, start, end, startMin, endMin, duration, text });
+        state.entries.sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+      }
+
       function rebuildRows() {
-        state.rows = HOURS.map((hour) => {
-          const text = state.checkIns[hour];
-          if (!text) {
-            return {
-              hour,
+        const coveredDefaults = new Set();
+        for (const h of DEFAULT_HOURS) {
+          const hm = hhmmToMins(h);
+          if (state.entries.some((e) => e.startMin <= hm && hm < e.endMin)) {
+            coveredDefaults.add(h);
+          }
+        }
+
+        const combined = [];
+        for (const e of state.entries) {
+          const m = matchCheckIn(e.text);
+          const isExactHour = e.duration === 1 && e.start.endsWith(":00") && e.end.endsWith(":00");
+          combined.push({
+            id: e.key,
+            hour: isExactHour ? e.start : `${e.start}–${e.end}`,
+            startMin: e.startMin,
+            duration: e.duration,
+            status: m.status,
+            checkIn: e.text,
+            taskId: m.task ? m.task.id : "",
+            taskName: m.task ? m.task.name : "",
+            tag: m.task ? m.task.tag : "",
+            note: m.note,
+            progress: e.text.charAt(0).toUpperCase() + e.text.slice(1)
+          });
+        }
+
+        for (const h of DEFAULT_HOURS) {
+          if (!coveredDefaults.has(h)) {
+            combined.push({
+              id: h,
+              hour: h,
+              startMin: hhmmToMins(h),
+              duration: 1,
               status: "unaccounted",
               checkIn: null,
               taskId: "",
@@ -406,20 +889,12 @@
               tag: "",
               note: "No check-in logged. Fill in before approving.",
               progress: ""
-            };
+            });
           }
-          const m = matchCheckIn(text);
-          return {
-            hour,
-            status: m.status,
-            checkIn: text,
-            taskId: m.task ? m.task.id : "",
-            taskName: m.task ? m.task.name : "",
-            tag: m.task ? m.task.tag : "",
-            note: m.note,
-            progress: text.charAt(0).toUpperCase() + text.slice(1)
-          };
-        });
+        }
+
+        combined.sort((a, b) => a.startMin - b.startMin);
+        state.rows = combined;
         state.renderedAt = Date.now();
         state.editedIds = new Set();
         state.approved = false;
@@ -430,7 +905,14 @@
 
       function loadVertical(vKey) {
         state.vertical = vKey;
-        state.checkIns = Object.assign({}, VERTICALS[vKey].initialCheckIns);
+        state.hours = [...DEFAULT_HOURS];
+        syncHourSelectOptions();
+        state.entries = [];
+        const init = VERTICALS[vKey].initialCheckIns;
+        for (const [hr, txt] of Object.entries(init)) {
+          const sm = hhmmToMins(hr);
+          upsertEntry(hr, minsToHHMM(sm + 60), 1, txt);
+        }
         rebuildRows();
         renderAll();
       }
@@ -448,22 +930,21 @@
         $("v1-tasks-list").innerHTML = cfg.tasks
           .map((t) => {
             const cls = t.tag === cfg.positiveTag ? "rd-yes" : "rd-no";
-            return `<div class="kb-item"><strong>${esc(t.id)}</strong> — ${esc(t.name)} <span class="rd-badge ${cls}">${esc(t.tag)}</span></div>`;
+            return `<div class="sidebar-item"><strong>${esc(t.id)}</strong> — ${esc(t.name)} <span class="rd-badge ${cls}">${esc(t.tag)}</span></div>`;
           })
           .join("");
 
-        const loggedCount = Object.keys(state.checkIns).length;
-        $("v1-checkin-count").textContent = `${loggedCount}/${HOURS.length}`;
-        $("v1-checkins-list").innerHTML = HOURS.map((h) => {
-          const txt = state.checkIns[h];
-          return txt
-            ? `<div class="kb-item"><span class="kb-time">${h}</span>${esc(txt)}</div>`
-            : `<div class="kb-item"><span class="kb-time">${h}</span><span class="kb-missing">No check-in</span></div>`;
+        const loggedCount = state.entries.length;
+        $("v1-checkin-count").textContent = `${loggedCount}/${state.rows.length}`;
+        $("v1-checkins-list").innerHTML = state.rows.map((r) => {
+          return r.checkIn
+            ? `<div class="sidebar-item"><span class="kb-time">${esc(r.hour)}</span>${esc(r.checkIn)}</div>`
+            : `<div class="sidebar-item"><span class="kb-time">${esc(r.hour)}</span><span class="kb-missing">No check-in</span></div>`;
         }).join("");
 
-        // Quick samples
+        // Quick samples (interactive chat playback)
         $("v1-quick-samples").innerHTML =
-          `<span class="hint-label">Quick demo check-ins:</span>` +
+          `<span class="hint-label">Test check-ins:</span>` +
           cfg.quickSamples
             .map(
               (s, i) =>
@@ -474,16 +955,18 @@
         document.querySelectorAll("[data-sample-idx]").forEach((btn) => {
           btn.addEventListener("click", () => {
             const s = cfg.quickSamples[Number(btn.dataset.sampleIdx)];
-            state.checkIns[s.hour] = s.text;
-            rebuildRows();
-            renderAll();
+            runTestCheckIn(s.text);
           });
         });
 
         // Metrics
         const approvedRows = state.approved ? state.rows : [];
-        $("m-logged").textContent = `${approvedRows.length}h`;
-        $("m-qualified").textContent = `${approvedRows.filter((r) => r.tag === cfg.positiveTag).length}h`;
+        const totalLoggedHrs = approvedRows.reduce((acc, r) => acc + (r.duration || 1), 0);
+        const totalQualHrs = approvedRows
+          .filter((r) => r.tag === cfg.positiveTag)
+          .reduce((acc, r) => acc + (r.duration || 1), 0);
+        $("m-logged").textContent = formatDuration(totalLoggedHrs);
+        $("m-qualified").textContent = formatDuration(totalQualHrs);
         $("m-unedited").textContent =
           state.uneditedRate !== null
             ? `${state.uneditedRate}% (${state.rows.length - state.editedIds.size}/${state.rows.length})`
@@ -502,13 +985,14 @@
 
         const rowsHtml = state.rows
           .map((r, idx) => {
-            const rowCls = state.approved
+            const baseCls = state.approved
               ? "draft-row-approved"
               : r.status === "unaccounted"
               ? "draft-row-unaccounted"
               : r.status === "unsure"
               ? "draft-row-unsure"
               : "";
+            const rowCls = state.lastAddedKeys.has(r.id) ? `${baseCls} draft-row-just-added`.trim() : baseCls;
             const selCls = !r.taskId
               ? r.status === "unsure"
                 ? "draft-select needs-confirm"
@@ -526,7 +1010,7 @@
 
             return `
               <tr class="${rowCls}">
-                <td><strong>${r.hour}</strong><div class="row-hint">1h</div></td>
+                <td class="draft-hour-cell"><strong>${esc(r.hour)}</strong><div class="row-hint">${formatDuration(r.duration || 1)}</div></td>
                 <td>${r.checkIn ? esc(r.checkIn) : '<span class="row-error">Unaccounted — no check-in</span>'}</td>
                 <td>
                   <select class="${selCls}" data-row-idx="${idx}" data-field="taskId" ${state.approved ? "disabled" : ""}>${opts}</select>
@@ -550,8 +1034,8 @@
           <div class="draft-card">
             <div class="draft-header">
               <div>
-                <div class="draft-title">Today's Zero-Scraping Draft — ${esc(cfg.name)}</div>
-                <div class="draft-subtitle">Generated strictly from hotkey check-ins (no calendar or Slack accessed)</div>
+                <div class="draft-title">Today's Time Draft — ${esc(cfg.name)}</div>
+                <div class="draft-subtitle">Auto-matched from your check-ins • Review &amp; approve before syncing</div>
               </div>
               ${pill}
             </div>
@@ -571,11 +1055,21 @@
             </div>
             <div class="draft-footer">
               ${footerText}
-              <button id="btn-v1-approve" class="btn btn-approve" ${canApprove ? "" : "disabled"}>
-                ${state.approved ? "Approved &amp; Synced ✓" : `Approve &amp; Sync to ${esc(cfg.systemName)}`}
-              </button>
+              <div class="draft-footer-actions">
+                ${state.approved ? `<button id="btn-v1-export" type="button" class="btn btn-secondary btn-sm">Export CSV</button>` : ""}
+                <button id="btn-v1-approve" class="btn btn-approve" ${canApprove ? "" : "disabled"}>
+                  ${state.approved ? "Approved &amp; Synced ✓" : `Approve &amp; Sync to ${esc(cfg.systemName)}`}
+                </button>
+              </div>
             </div>
           </div>`;
+
+        function autoSizeTextarea(ta) {
+          ta.style.height = "auto";
+          ta.style.height = Math.max(46, ta.scrollHeight) + "px";
+        }
+
+        document.querySelectorAll("textarea.draft-textarea").forEach((ta) => autoSizeTextarea(ta));
 
         document.querySelectorAll("[data-row-idx]").forEach((el) => {
           const ev = el.tagName === "SELECT" ? "change" : "input";
@@ -593,6 +1087,7 @@
               renderAll();
             } else {
               row.progress = el.value;
+              autoSizeTextarea(el);
               const unresolvedNow = state.rows.filter((r) => !r.taskId || !r.progress.trim() || r.status === "unsure").length;
               $("btn-v1-approve").disabled = unresolvedNow > 0;
               el.classList.toggle("needs-attention", !el.value.trim());
@@ -607,6 +1102,28 @@
           state.uneditedRate = Math.round(((state.rows.length - state.editedIds.size) / state.rows.length) * 100);
           renderAll();
         });
+
+        const exportBtn = $("btn-v1-export");
+        if (exportBtn) {
+          exportBtn.addEventListener("click", () => {
+            const today = new Date().toISOString().slice(0, 10);
+            const header = ["Date", "Time", "Hours", "Item ID", "Item Name", cfg.tagHeader, "Progress Entry"];
+            const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+            const lines = [
+              header.map(csvCell).join(","),
+              ...state.rows.map((r) =>
+                [today, r.hour, r.duration || 1, r.taskId, r.taskName, r.tag, r.progress].map(csvCell).join(",")
+              )
+            ];
+            const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `flow-checkin-${state.vertical}-${today}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+          });
+        }
       }
 
       // Focus Mode & Reminder
@@ -629,7 +1146,7 @@
           dismissReminder();
           const btn = $("btn-demo-reminder");
           btn.textContent = "Muted (Focus Mode)";
-          setTimeout(() => (btn.textContent = "Demo Reminder"), 1600);
+          setTimeout(() => (btn.textContent = "Preview Nudge"), 1600);
           return;
         }
         dismissReminder();
@@ -658,14 +1175,110 @@
       function openFlow() {
         dismissReminder();
         state.flowOpen = true;
-        const nextHour = HOURS.find((h) => !state.checkIns[h]) || HOURS[HOURS.length - 1];
-        $("flow-hour-select").value = nextHour;
+        const firstUnaccounted = state.rows.find((r) => r.status === "unaccounted");
+        const nextHour = firstUnaccounted ? firstUnaccounted.hour : state.hours[state.hours.length - 1];
+        if (state.hours.includes(nextHour)) $("flow-hour-select").value = nextHour;
+        $("flow-status-text").textContent = "Quick Check-in";
         $("flow-overlay").classList.remove("hidden");
         $("flow-dock").classList.add("hidden");
         setTimeout(() => $("flow-input").focus(), 20);
       }
 
+      function setWaveformActive(active) {
+        const wf = $("flow-waveform");
+        if (!wf) return;
+        wf.classList.toggle("hidden", !active);
+        wf.classList.toggle("active", active);
+      }
+
+      let activeRecognition = null;
+      function stopMic() {
+        if (activeRecognition) {
+          try { activeRecognition.stop(); } catch (_) {}
+          activeRecognition = null;
+        }
+        const btn = $("btn-flow-mic");
+        if (btn) btn.classList.remove("recording");
+        setWaveformActive(false);
+      }
+
+      function toggleMic() {
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRec) {
+          $("flow-status-text").textContent = "Browser speech recognition unavailable — type or use a test check-in";
+          return;
+        }
+        if (activeRecognition) {
+          stopMic();
+          return;
+        }
+        cancelTestRun();
+        const rec = new SpeechRec();
+        rec.lang = "en-US";
+        rec.interimResults = true;
+        rec.continuous = false;
+        activeRecognition = rec;
+        $("btn-flow-mic").classList.add("recording");
+        setWaveformActive(true);
+        $("flow-status-text").textContent = "Listening…";
+
+        rec.onresult = (event) => {
+          const transcript = Array.from(event.results)
+            .map((r) => r[0].transcript)
+            .join(" ")
+            .trim();
+          $("flow-input").value = transcript;
+          $("flow-input").dispatchEvent(new Event("input"));
+        };
+        rec.onerror = () => stopMic();
+        rec.onend = () => stopMic();
+        rec.start();
+      }
+
+      function cancelTestRun() {
+        for (const t of state.testRunTimers) clearTimeout(t);
+        state.testRunTimers = [];
+        setWaveformActive(false);
+      }
+
+      function runTestCheckIn(text) {
+        cancelTestRun();
+        stopMic();
+        openFlow();
+        const input = $("flow-input");
+        input.value = "";
+        input.dispatchEvent(new Event("input"));
+        setWaveformActive(true);
+
+        // Stream text into the check-in bar so the live voice waveform & time-matching preview are visible
+        const chars = Array.from(text);
+        const stepMs = Math.max(10, Math.min(20, Math.round(900 / Math.max(1, chars.length))));
+        chars.forEach((ch, idx) => {
+          const t = setTimeout(() => {
+            input.value += ch;
+            input.dispatchEvent(new Event("input"));
+          }, 120 + idx * stepMs);
+          state.testRunTimers.push(t);
+        });
+
+        const totalTypeMs = 120 + chars.length * stepMs;
+        const stopWaveTimer = setTimeout(() => setWaveformActive(false), totalTypeMs + 150);
+        state.testRunTimers.push(stopWaveTimer);
+
+        const submitTimer = setTimeout(() => {
+          const form = $("flow-form");
+          if (typeof form.requestSubmit === "function") {
+            form.requestSubmit();
+          } else {
+            form.dispatchEvent(new Event("submit", { cancelable: true }));
+          }
+        }, totalTypeMs + 550);
+        state.testRunTimers.push(submitTimer);
+      }
+
       function closeFlow() {
+        cancelTestRun();
+        stopMic();
         state.flowOpen = false;
         $("flow-overlay").classList.add("hidden");
         $("flow-dock").classList.remove("hidden");
@@ -695,18 +1308,54 @@
       $("btn-reminder-update").addEventListener("click", openFlow);
       $("btn-flow-trigger").addEventListener("click", openFlow);
       $("btn-flow-close").addEventListener("click", closeFlow);
+      $("btn-flow-mic").addEventListener("click", toggleMic);
       $("btn-reset").addEventListener("click", () => loadVertical(state.vertical));
+
+      $("flow-input").addEventListener("input", () => {
+        const segs = parseCheckInSegments($("flow-input").value);
+        const timed = segs.filter((s) => s.time);
+        if (timed.length === 1) {
+          const t = timed[0].time;
+          ensureHourSlot(t.start);
+          $("flow-hour-select").value = t.start;
+          $("flow-status-text").textContent = `Quick Check-in — Matched: ${t.start}–${t.end} (${formatDuration(t.duration)})`;
+        } else if (timed.length > 1) {
+          ensureHourSlot(timed[0].time.start);
+          $("flow-hour-select").value = timed[0].time.start;
+          const summary = timed.map((s) => `${s.time.start}–${s.time.end} (${formatDuration(s.time.duration)})`).join(", ");
+          $("flow-status-text").textContent = `Quick Check-in — Matched ${timed.length} entries: ${summary}`;
+        } else {
+          $("flow-status-text").textContent = "Quick Check-in";
+        }
+      });
 
       $("flow-form").addEventListener("submit", (e) => {
         e.preventDefault();
         const txt = $("flow-input").value.trim();
         if (!txt) return;
-        const hr = $("flow-hour-select").value;
-        state.checkIns[hr] = txt;
+        const segs = parseCheckInSegments(txt);
+        const fallbackHr = $("flow-hour-select").value;
+        const added = new Set();
+        for (const seg of segs) {
+          if (seg.time) {
+            ensureHourSlot(seg.time.start);
+            upsertEntry(seg.time.start, seg.time.end, seg.time.duration, seg.text);
+            added.add(`${seg.time.start}-${seg.time.end}`);
+          } else {
+            const sm = hhmmToMins(fallbackHr);
+            const end = minsToHHMM(sm + 60);
+            upsertEntry(fallbackHr, end, 1, seg.text);
+            added.add(`${fallbackHr}-${end}`);
+          }
+        }
+        state.lastAddedKeys = added;
         $("flow-input").value = "";
         closeFlow();
         rebuildRows();
         renderAll();
+        setTimeout(() => {
+          state.lastAddedKeys = new Set();
+        }, 1600);
       });
 
       window.addEventListener("keydown", (e) => {
