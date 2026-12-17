@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Daily Time Drafter — Auto-drafted Asana Time Updates</title>
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <div class="app-shell">
@@ -41,7 +41,10 @@
         >
           Open Mock Asana (Notion) ↗
         </a>
-        <button id="btn-demo-reminder" class="btn btn-secondary btn-sm" title="Preview the hourly gentle reminder popup above the capsule">
+        <button id="btn-focus-mode" class="btn btn-secondary btn-sm" title="Pause all hourly check-in reminders while in deep work">
+          Focus Mode: OFF
+        </button>
+        <button id="btn-demo-reminder" class="btn btn-secondary btn-sm" title="Preview the gentle reminder popup above the capsule">
           Demo Reminder
         </button>
         <button id="btn-engine-mode" class="btn btn-secondary btn-sm" title="Currently using scripted rule-based logic; click to switch to a live Gemini or OpenAI LLM">
@@ -283,6 +286,25 @@
           </span>
         </label>
 
+        <label class="field">
+          <span>Check-in Nudge Interval</span>
+          <select id="setting-nudge-mins">
+            <option value="30">Every 30 minutes</option>
+            <option value="45">Every 45 minutes</option>
+            <option value="60" selected>Every 1 hour (Default)</option>
+            <option value="90">Every 90 minutes</option>
+            <option value="120">Every 2 hours</option>
+          </select>
+        </label>
+
+        <label class="field" style="flex-direction:row; align-items:center; justify-content:space-between; gap:10px; background:var(--surface-subtle); border:1px solid var(--border); padding:9px 11px; border-radius:6px;">
+          <div>
+            <div style="font-weight:600; font-size:12.5px;">Focus Mode</div>
+            <div class="helper-text" style="margin:0;">Suppresses check-in reminders during deep work.</div>
+          </div>
+          <input id="setting-focus-mode" type="checkbox" style="width:16px; height:16px; cursor:pointer;" />
+        </label>
+
         <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />
 
         <div class="section-label">Notion Live Sync (Mock Asana Database)</div>
@@ -354,7 +376,7 @@
           <span class="flow-reminder-title">Hourly Check-in Reminder</span>
           <button type="button" id="btn-reminder-close" class="flow-reminder-x" title="Dismiss">✕</button>
         </div>
-        <p class="flow-reminder-text">
+        <p id="flow-reminder-text" class="flow-reminder-text">
           You haven't updated anything in the past hour. Would you like to update anything?
         </p>
         <div class="flow-reminder-actions">
@@ -421,8 +443,8 @@
     </div>
   </div>
 
-  <script src="data.js?v=5"></script>
-  <script src="agent.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="data.js?v=6"></script>
+  <script src="agent.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

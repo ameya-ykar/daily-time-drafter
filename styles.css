@@ -1126,6 +1126,17 @@ html, body {
   transition: width 1s linear;
 }
 
+.btn-focus-on {
+  background: var(--purple-soft);
+  color: var(--purple);
+  border-color: #d6bbfb;
+}
+
+.flow-mic-dot.focus-muted {
+  background: #a78bfa;
+  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.25);
+}
+
 .flow-dock-pill {
   display: inline-flex;
   align-items: center;

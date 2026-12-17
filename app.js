@@ -16,6 +16,8 @@
       apiKey: "",
       model: "",
       hotkey: "CapsLock",
+      nudgeMinutes: 60,
+      focusMode: false,
       notionToken: "",
       notionDbId: "439ada86-58e6-8167-a733-ec5e3488f1c6",
       hasEnvNotionToken: false
@@ -839,6 +841,8 @@
       state.settings.apiKey = $("setting-apikey").value.trim();
       state.settings.model = $("setting-model").value.trim();
       state.settings.hotkey = $("setting-hotkey").value || "CapsLock";
+      state.settings.nudgeMinutes = Number($("setting-nudge-mins").value) || 60;
+      state.settings.focusMode = Boolean($("setting-focus-mode").checked);
       state.settings.notionToken = $("setting-notion-token").value.trim();
       state.settings.notionDbId =
         $("setting-notion-db").value.trim() || "439ada86-58e6-8167-a733-ec5e3488f1c6";
@@ -851,8 +855,14 @@
           : `Engine: Live ${state.settings.provider.toUpperCase()}`;
 
       updateHotkeyLabels();
+      updateFocusModeUI();
       refreshNotionStatusBanner();
       $("settings-modal").classList.add("hidden");
+    });
+
+    $("btn-focus-mode").addEventListener("click", () => {
+      state.settings.focusMode = !state.settings.focusMode;
+      updateFocusModeUI();
     });
 
     $("btn-test-notion").addEventListener("click", async () => {
@@ -931,6 +941,32 @@
     renderAuditTrail();
     renderChat();
     updateHotkeyLabels();
+    updateFocusModeUI();
+  }
+
+  function formatNudgePhrase(mins) {
+    if (mins === 60) return "past hour";
+    if (mins === 120) return "past 2 hours";
+    return `past ${mins} minutes`;
+  }
+
+  function updateFocusModeUI() {
+    const on = Boolean(state.settings.focusMode);
+    const btn = $("btn-focus-mode");
+    if (btn) {
+      btn.textContent = on ? "Focus Mode: ON" : "Focus Mode: OFF";
+      btn.classList.toggle("btn-focus-on", on);
+    }
+    const dot = document.querySelector("#btn-flow-trigger .flow-mic-dot");
+    if (dot) dot.classList.toggle("focus-muted", on);
+
+    if (on) {
+      if (state.flow.reminderInterval) {
+        clearInterval(state.flow.reminderInterval);
+        state.flow.reminderInterval = null;
+      }
+      $("flow-reminder").classList.add("hidden");
+    }
   }
 
   async function checkServerHealth() {
@@ -976,6 +1012,8 @@
     $("notion-test-status").textContent = "";
     ensureHotkeyOption(state.settings.hotkey);
     $("setting-hotkey").value = state.settings.hotkey;
+    $("setting-nudge-mins").value = String(state.settings.nudgeMinutes || 60);
+    $("setting-focus-mode").checked = Boolean(state.settings.focusMode);
     $("live-llm-fields").classList.toggle("hidden", state.settings.provider === "offline");
     $("settings-modal").classList.remove("hidden");
   }
@@ -1064,13 +1102,27 @@
     });
     $("btn-flow-close").addEventListener("click", closeFlowOverlay);
 
-    // Gentle 30-second hourly reminder bubble above the capsule
+    // Gentle 30-second reminder bubble above the capsule (suppressed in Focus Mode)
     function showReminder() {
+      if (state.settings.focusMode) {
+        dismissReminder();
+        const btn = $("btn-demo-reminder");
+        const prev = btn.textContent;
+        btn.textContent = "Muted (Focus Mode)";
+        setTimeout(() => {
+          btn.textContent = prev;
+        }, 1600);
+        return;
+      }
+
       dismissReminder();
       if (state.flow.open) closeFlowOverlay();
 
       let seconds = 30;
       state.flow.reminderSecondsLeft = seconds;
+      $("flow-reminder-text").textContent = `You haven't updated anything in the ${formatNudgePhrase(
+        state.settings.nudgeMinutes
+      )}. Would you like to update anything?`;
       $("flow-reminder-countdown").textContent = `${seconds}s`;
       $("flow-reminder-bar").style.width = "100%";
       $("flow-reminder").classList.remove("hidden");
