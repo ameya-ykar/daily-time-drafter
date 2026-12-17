@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Daily Time Drafter — Auto-drafted Asana Time Updates</title>
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <div class="app-shell">
@@ -44,8 +44,8 @@
         <button id="btn-demo-reminder" class="btn btn-secondary btn-sm" title="Preview the hourly gentle reminder popup above the capsule">
           Demo Reminder
         </button>
-        <button id="btn-engine-mode" class="btn btn-secondary btn-sm" title="Configure offline engine or live LLM">
-          Mode: Built-in Engine
+        <button id="btn-engine-mode" class="btn btn-secondary btn-sm" title="Currently using scripted rule-based logic; click to switch to a live Gemini or OpenAI LLM">
+          Engine: Rule-Based Demo
         </button>
         <button id="btn-reset" class="btn btn-ghost btn-sm" title="Reset conversation and Asana log">
           Reset
@@ -64,7 +64,10 @@
 
         <!-- Knowledge Tab -->
         <div id="left-tab-knowledge" class="panel-body">
-          <div class="section-label">Attached Documents (1 Engineer)</div>
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+            <div class="section-label" style="margin-bottom:0;">Attached Documents (1 Engineer)</div>
+            <button type="button" id="btn-import-day" class="link-btn">+ Paste real day</button>
+          </div>
           <div class="day-switcher" id="day-switcher">
             <button class="day-pill" data-day="tuesday">Tue (Clean)</button>
             <button class="day-pill active" data-day="wednesday">Wed (Yesterday)</button>
@@ -199,6 +202,14 @@
               <div class="metric-value" id="metric-rd-hrs">0h</div>
               <div class="metric-label">R&amp;D Qualified</div>
             </div>
+            <div class="metric-card">
+              <div class="metric-value" id="metric-unedited">—</div>
+              <div class="metric-label">Accepted Unedited</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-value" id="metric-review-time">—</div>
+              <div class="metric-label">Review Time</div>
+            </div>
           </div>
           <div id="asana-log-list" class="asana-log-list">
             <div class="empty-state">
@@ -234,7 +245,7 @@
         <label class="field">
           <span>Mode</span>
           <select id="setting-provider">
-            <option value="offline">Built-in Guardrail Engine (Offline, Recommended for Demo)</option>
+            <option value="offline">Rule-Based Demo Engine (Scripted Offline Logic)</option>
             <option value="gemini">Live Google Gemini API</option>
             <option value="openai">Live OpenAI API</option>
           </select>
@@ -300,6 +311,36 @@
       </div>
       <div class="modal-footer">
         <button id="btn-save-settings" class="btn btn-primary">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paste Real Engineer Day Modal -->
+  <div id="import-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="import-modal-title">Paste Real Engineer Check-ins</h2>
+        <button id="btn-close-import" class="btn btn-ghost btn-sm">Close</button>
+      </div>
+      <div class="modal-body">
+        <p class="helper-text">
+          Paste one hourly check-in per line (e.g. <code>09:00 fixed redis timeout bug</code>). Replaces the selected day's check-ins so you can test draft quality and unedited acceptance rate on real data.
+        </p>
+        <label class="field">
+          <span>Target Day</span>
+          <select id="import-day-select">
+            <option value="wednesday">Wednesday (2026-12-16)</option>
+            <option value="thursday">Thursday (2026-12-17)</option>
+            <option value="tuesday">Tuesday (2026-12-15)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Hourly Check-ins (HH:00 text)</span>
+          <textarea id="import-lines" rows="6" style="width:100%; padding:8px; border:1px solid var(--border-strong); border-radius:6px; font-family:var(--mono); font-size:12px;" placeholder="09:00 k6 load test on api&#10;10:00 login bug&#10;11:00 billing sql cleanup&#10;14:00 updated onboarding doc"></textarea>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-apply-import" class="btn btn-primary">Load &amp; Draft Day</button>
       </div>
     </div>
   </div>
@@ -380,8 +421,8 @@
     </div>
   </div>
 
-  <script src="data.js?v=3"></script>
-  <script src="agent.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="data.js?v=5"></script>
+  <script src="agent.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

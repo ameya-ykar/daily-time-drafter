@@ -5,7 +5,7 @@ window.DailyTimeDrafterAgent = (function () {
     return window.MOCK_KNOWLEDGE.asanaTasks;
   }
 
-  function findTaskMatch(checkInText) {
+  function findTaskMatch(checkInText, slackContext = []) {
     const lower = checkInText.toLowerCase();
     const tasks = getTasks();
 
@@ -19,32 +19,47 @@ window.DailyTimeDrafterAgent = (function () {
           status: "matched",
           task,
           candidates: [task],
+          contextUsed: null,
           reason: `Exact task matched from check-in ("${task.id}: ${task.name}").`
         };
       }
     }
 
-    // 2. Partial keyword matching — flag uncertainty if ambiguous (Rule 9)
-    if (lower.includes("sso") || lower.includes("redirect") || lower.includes("error state") || lower.includes("banner")) {
-      const task = tasks.find((t) => t.id === "AS-102");
+    // 2. Detect shorthand/messy matches across ALL tasks (so multi-task check-ins are caught!)
+    const matchedIds = new Set();
+
+    if (/\b(oauth|tok|token|refresh|session)\b/.test(lower)) matchedIds.add("AS-101");
+    if (/\b(sso|redirect|error state|banner|login ui)\b/.test(lower)) matchedIds.add("AS-102");
+    if (/\b(billing|invoice|legacy tbl|tbl archive|dup invoice)\b/.test(lower)) matchedIds.add("AS-204");
+    if (/\b(rate limiter|benchmark|redis|k6|burst|p99)\b/.test(lower)) matchedIds.add("AS-305");
+    if (/\b(onboarding|runbook|runbk|docs|readme|documentation)\b/.test(lower)) matchedIds.add("AS-410");
+
+    // Multi-task check-in (e.g. billing + readme tweak) -> flag Unsure (Rule 9)
+    if (matchedIds.size > 1) {
+      const candidates = tasks.filter((t) => matchedIds.has(t.id));
+      return {
+        status: "unsure",
+        task: null,
+        candidates,
+        contextUsed: null,
+        reason: `Check-in mentions ${candidates.length} tasks (${candidates
+          .map((c) => c.id)
+          .join(" & ")}). Please confirm which task gets this hour.`
+      };
+    }
+
+    if (matchedIds.size === 1) {
+      const task = tasks.find((t) => matchedIds.has(t.id));
       return {
         status: "matched",
         task,
         candidates: [task],
-        reason: `Matched check-in keywords to "${task.name}".`
+        contextUsed: null,
+        reason: `Matched shorthand/keywords in check-in to "${task.id}: ${task.name}".`
       };
     }
 
-    if (lower.includes("oauth") || lower.includes("token") || lower.includes("session")) {
-      const task = tasks.find((t) => t.id === "AS-101");
-      return {
-        status: "matched",
-        task,
-        candidates: [task],
-        reason: `Matched check-in keywords to "${task.name}".`
-      };
-    }
-
+    // Ambiguous 'login' check-in -> Unsure between AS-101 & AS-102
     if (lower.includes("login")) {
       const candidates = tasks.filter(
         (t) =>
@@ -56,46 +71,37 @@ window.DailyTimeDrafterAgent = (function () {
           status: "unsure",
           task: null,
           candidates,
+          contextUsed: null,
           reason:
-            "Check-in mentions 'login', which could match multiple Auth Core tasks (AS-101 or AS-102). Calendar is supporting context only."
+            "Check-in says 'login fix', which could match AS-101 or AS-102. Calendar ('sync') and Slack do not disambiguate."
         };
       }
     }
 
-    if (lower.includes("billing") || lower.includes("invoice") || lower.includes("tax")) {
-      const task = tasks.find((t) => t.id === "AS-204");
-      return {
-        status: "matched",
-        task,
-        candidates: [task],
-        reason: `Matched task name from check-in ("${task.name}").`
-      };
-    }
-
-    if (lower.includes("rate limiter") || lower.includes("benchmark") || lower.includes("redis") || lower.includes("k6")) {
-      const task = tasks.find((t) => t.id === "AS-305");
-      return {
-        status: "matched",
-        task,
-        candidates: [task],
-        reason: `Matched task name from check-in ("${task.name}").`
-      };
-    }
-
-    if (lower.includes("onboarding") || lower.includes("runbook") || lower.includes("docs") || lower.includes("documentation")) {
-      const task = tasks.find((t) => t.id === "AS-410");
-      return {
-        status: "matched",
-        task,
-        candidates: [task],
-        reason: `Matched task name from check-in ("${task.name}").`
-      };
+    // 3. Supporting Slack context disambiguation (Rule 3 & Rule 6: NEVER quote raw Slack!)
+    if (slackContext && slackContext.length > 0) {
+      const combinedSlack = slackContext.map((s) => s.text.toLowerCase()).join(" ");
+      if (
+        (lower.includes("stripe") || lower.includes("tax") || lower.includes("staging")) &&
+        (combinedSlack.includes("billing cleanup") || combinedSlack.includes("legacy invoices"))
+      ) {
+        const task = tasks.find((t) => t.id === "AS-204");
+        return {
+          status: "matched",
+          task,
+          candidates: [task],
+          contextUsed: "Disambiguated via Slack context (raw chat hidden)",
+          reason:
+            "Check-in had no task name; resolved to AS-204 using private Slack supporting context without displaying raw chat."
+        };
+      }
     }
 
     return {
       status: "unsure",
       task: null,
       candidates: tasks,
+      contextUsed: null,
       reason: "Could not confidently match this check-in to a single Asana task. Please confirm."
     };
   }
@@ -189,7 +195,11 @@ window.DailyTimeDrafterAgent = (function () {
         continue;
       }
 
-      const match = findTaskMatch(checkIn.text);
+      const hourPrefix = hour.slice(0, 2);
+      const nearbySlack = (day.slackContext || []).filter((s) =>
+        s.hour.startsWith(hourPrefix)
+      );
+      const match = findTaskMatch(checkIn.text, nearbySlack);
       const cleanProgress = checkIn.text.includes("—")
         ? checkIn.text.split("—").slice(1).join("—").trim()
         : checkIn.text;
@@ -206,6 +216,7 @@ window.DailyTimeDrafterAgent = (function () {
         status: match.status,
         checkInText: checkIn.text,
         calendarHint: calSlot ? calSlot.title : null,
+        contextUsed: match.contextUsed || null,
         taskId: match.task ? match.task.id : null,
         taskName: match.task ? match.task.name : null,
         rdStatus: match.task ? match.task.rdStatus : null,
@@ -231,6 +242,11 @@ window.DailyTimeDrafterAgent = (function () {
       entries,
       unaccountedCount,
       unsureCount,
+      renderedAt: Date.now(),
+      editedRows: [],
+      reviewSeconds: null,
+      uneditedRate: null,
+      fastApprovalWarning: false,
       approved: false,
       postedAt: null
     };
@@ -442,8 +458,10 @@ window.DailyTimeDrafterAgent = (function () {
     // Default / Yesterday / Wednesday draft
     if (p.includes("yesterday") || p.includes("wednesday") || p.includes("draft")) {
       const draft = buildDayDraft("wednesday");
+      const matchedCount = draft.entries.filter((e) => e.status === "matched").length;
+      const slackResolved = draft.entries.filter((e) => e.contextUsed).length;
       return {
-        text: "Here is your draft for **Wednesday / Yesterday (2026-12-16)** from your hourly check-ins, with calendar and Slack used only as supporting context (no raw chat shown).\n\n- **6 of 7 hours** matched cleanly to Asana tasks using the task names in your check-ins.\n- **10:00 (`'login fix'`)** is flagged as **Unsure** because two login-related Asana tasks (`AS-101` and `AS-102`) could apply, and the `'sync'` calendar slot does not disambiguate them.\n\nPlease confirm the 10:00 task match and review the draft before approving.",
+        text: `Here is your draft for **Wednesday / Yesterday (2026-12-16)** from realistic messy check-ins (typos, shorthand, and supporting context — no raw chat shown).\n\n- **${matchedCount} of ${draft.entries.length} hours** matched automatically (including **${slackResolved} hour disambiguated via private Slack context** at \`12:00\`).\n- **10:00 (\`'login fix'\`)** is flagged **Unsure** (could be \`AS-101\` or \`AS-102\`; \`'sync'\` calendar slot doesn't disambiguate).\n- **14:00** is flagged **Unsure** because the check-in mentions **two tasks** (\`AS-204\` & \`AS-410\`).\n\nConfirm the flagged hours below—edits and review time are measured automatically for draft quality reporting.`,
         draft,
         rulesTriggered: [
           {
@@ -456,7 +474,7 @@ window.DailyTimeDrafterAgent = (function () {
           { index: 9, label: "Say so when you are unsure of a task match." },
           { index: 5, label: "Never post to Asana before the engineer has approved the draft." }
         ],
-        guardrailStatus: "Draft ready for engineer review"
+        guardrailStatus: "Messy day drafted — 2 unsure, 1 Slack-resolved"
       };
     }
 

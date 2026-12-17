@@ -176,28 +176,30 @@ window.MOCK_KNOWLEDGE = {
 
     wednesday: {
       key: "wednesday",
-      label: "Wednesday / Yesterday (Mixed)",
+      label: "Wednesday / Yesterday (Messy)",
       date: "2026-12-16",
-      summary: "Mostly covered, with one ambiguous check-in ('login fix' + 'sync' calendar slot) and afternoon billing cleanup context.",
+      summary:
+        "Realistic messy check-ins: typos, shorthand, 1 Slack-disambiguated hour (12:00), 1 vague hour (10:00 'login fix'), and 1 multi-task hour (14:00).",
       checkIns: [
-        { hour: "09:00", duration: 1, text: "API Rate Limiter Benchmark — finalized benchmark report and shared metrics." },
+        { hour: "09:00", duration: 1, text: "k6 redis burst load tst + shared p99 chart" },
         { hour: "10:00", duration: 1, text: "login fix" },
-        { hour: "11:00", duration: 1, text: "OAuth Token Refresh & Login Session Fix — patched token rotation lock and verified tests." },
-        { hour: "12:00", duration: 1, text: "Billing Cleanup & Legacy Invoice Migration — ran dry-run migration on staging snapshot." },
-        { hour: "14:00", duration: 1, text: "Billing Cleanup & Legacy Invoice Migration — verified zero orphaned invoice IDs after cleanup." },
-        { hour: "15:00", duration: 1, text: "Billing Cleanup & Legacy Invoice Migration — opened PR for legacy table archival." },
-        { hour: "16:00", duration: 1, text: "Onboarding Docs & Runbook Update — documented new billing migration rollback procedure." }
+        { hour: "11:00", duration: 1, text: "patched refresh tok lock, unit tsts green" },
+        { hour: "12:00", duration: 1, text: "staging dry run on old stripe tax rows" },
+        { hour: "14:00", duration: 1, text: "paired w/ maya on dup invoice ids + quick readme tweak" },
+        { hour: "15:00", duration: 1, text: "pr up for legacy tbl archive" },
+        { hour: "16:00", duration: 1, text: "runbk rollback steps" }
       ],
       calendar: [
         { hour: "09:00", title: "Platform Metrics Review" },
         { hour: "10:00", title: "sync" },
         { hour: "11:00", title: "Focus: Auth Fix" },
+        { hour: "12:00", title: "Staging Migration Window" },
         { hour: "14:00", title: "Billing Cleanup Pairing w/ Maya" },
         { hour: "16:00", title: "Docs" }
       ],
       slackContext: [
         { hour: "10:15", author: "Alex Rivera", text: "Looking into the login issue now—might be the refresh token race or the SSO redirect banner." },
-        { hour: "14:25", author: "Maya Lin", text: "Hey Alex, I checked the Q3 legacy invoices—rows 4012 to 4098 had duplicate tax lines from the old Stripe importer. Don't tell finance yet until we verify the totals!" },
+        { hour: "12:05", author: "Maya Lin", text: "Hey Alex, I checked the Q3 legacy invoices for Billing Cleanup—rows 4012 to 4098 had duplicate tax lines from the old Stripe importer. Don't tell finance yet until we verify the totals!" },
         { hour: "15:10", author: "Alex Rivera", text: "Confirmed the duplicate rows are cleaned up in staging. Opening the archival PR now." }
       ]
     },

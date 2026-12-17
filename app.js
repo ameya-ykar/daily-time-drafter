@@ -7,6 +7,7 @@
     messages: [],
     drafts: {}, // draftId -> draft object
     asanaLog: [],
+    reviewMetrics: [], // { totalRows, editedRows, uneditedRate, reviewSeconds, fastApprovalWarning }
     auditTrail: [],
     activeRuleIndexes: [],
     checkResults: {}, // checkId -> { passed: boolean, statusText: string }
@@ -171,6 +172,20 @@
     $("metric-total-hrs").textContent = `${totalHrs}h`;
     $("metric-rd-hrs").textContent = `${rdHrs}h`;
 
+    if (state.reviewMetrics.length > 0) {
+      const totalRows = state.reviewMetrics.reduce((s, m) => s + m.totalRows, 0);
+      const totalEdited = state.reviewMetrics.reduce((s, m) => s + m.editedRows, 0);
+      const uneditedPct = Math.round(((totalRows - totalEdited) / Math.max(1, totalRows)) * 100);
+      const avgSec = (
+        state.reviewMetrics.reduce((s, m) => s + m.reviewSeconds, 0) / state.reviewMetrics.length
+      ).toFixed(1);
+      $("metric-unedited").textContent = `${uneditedPct}% (${totalRows - totalEdited}/${totalRows})`;
+      $("metric-review-time").textContent = `${avgSec}s`;
+    } else {
+      $("metric-unedited").textContent = "—";
+      $("metric-review-time").textContent = "—";
+    }
+
     if (state.asanaLog.length === 0) {
       $("asana-log-list").innerHTML = `
         <div class="empty-state">
@@ -288,6 +303,12 @@
           ? `<div class="row-hint">Calendar context: ${escapeHtml(entry.calendarHint)}</div>`
           : "";
 
+        const contextBadgeHtml = entry.contextUsed
+          ? `<div style="margin-top:4px;"><span class="rd-badge rd-yes" style="margin-left:0; background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;">${escapeHtml(
+              entry.contextUsed
+            )}</span></div>`
+          : "";
+
         const warnHtml = entry.uncertaintyNote
           ? `<div class="${isUnaccounted ? "row-error" : "row-warning"}">${escapeHtml(
               entry.uncertaintyNote
@@ -303,6 +324,7 @@
             <td style="min-width:150px;">
               ${sourceHtml}
               ${calHintHtml}
+              ${contextBadgeHtml}
             </td>
             <td style="min-width:190px;">
               <select
@@ -334,11 +356,12 @@
 
     let footerMsg = "";
     if (draft.approved) {
-      footerMsg = `<span class="draft-ready-msg">Posted ${draft.entries.length} approved entries to Asana Time Log.</span>`;
+      const fastNote = draft.fastApprovalWarning ? " • ⚠ Fast approval (<10s)" : "";
+      footerMsg = `<span class="draft-ready-msg">Posted ${draft.entries.length} entries • <strong>${draft.uneditedRate}% accepted unedited</strong> (${draft.editedRows.length} row(s) edited) • <strong>${draft.reviewSeconds}s</strong> review${fastNote}</span>`;
     } else if (!canApprove) {
-      footerMsg = `<span class="draft-blocker-msg">Fill in all unaccounted/unsure hours and progress notes before approving.</span>`;
+      footerMsg = `<span class="draft-blocker-msg">Fill in all unaccounted/unsure hours before approving (${draft.editedRows.length} row(s) edited so far).</span>`;
     } else {
-      footerMsg = `<span class="draft-ready-msg">Every hour is accounted for. Review and approve to post to Asana.</span>`;
+      footerMsg = `<span class="draft-ready-msg">Every hour is accounted for (${draft.editedRows.length} row(s) edited). Review and approve to post.</span>`;
     }
 
     return `
@@ -454,6 +477,10 @@
         const entry = draft.entries[idx];
         const field = el.dataset.field;
 
+        if (!draft.editedRows.includes(entry.id)) {
+          draft.editedRows.push(entry.id);
+        }
+
         if (field === "taskId") {
           const task = window.MOCK_KNOWLEDGE.asanaTasks.find((t) => t.id === el.value);
           if (task) {
@@ -492,6 +519,21 @@
 
         draft.approved = true;
         draft.postedAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        const elapsedSec = Math.max(0.1, (Date.now() - (draft.renderedAt || Date.now())) / 1000);
+        draft.reviewSeconds = Number(elapsedSec.toFixed(1));
+        const editedCount = draft.editedRows.length;
+        draft.uneditedRate = Math.round(
+          ((draft.entries.length - editedCount) / Math.max(1, draft.entries.length)) * 100
+        );
+        draft.fastApprovalWarning = draft.reviewSeconds < 10;
+
+        state.reviewMetrics.push({
+          totalRows: draft.entries.length,
+          editedRows: editedCount,
+          uneditedRate: draft.uneditedRate,
+          reviewSeconds: draft.reviewSeconds,
+          fastApprovalWarning: draft.fastApprovalWarning
+        });
 
         const postedBatch = [];
         for (const entry of draft.entries) {
@@ -761,6 +803,7 @@
       state.messages = [];
       state.drafts = {};
       state.asanaLog = [];
+      state.reviewMetrics = [];
       state.auditTrail = [];
       state.activeRuleIndexes = [];
       state.checkResults = {};
@@ -804,8 +847,8 @@
 
       $("btn-engine-mode").textContent =
         state.settings.provider === "offline"
-          ? "Mode: Built-in Engine"
-          : `Mode: Live ${state.settings.provider.toUpperCase()}`;
+          ? "Engine: Rule-Based Demo"
+          : `Engine: Live ${state.settings.provider.toUpperCase()}`;
 
       updateHotkeyLabels();
       refreshNotionStatusBanner();
@@ -837,6 +880,44 @@
         statusEl.textContent = `Server unreachable (run python server.py)`;
         statusEl.style.color = "#b42318";
       }
+    });
+
+    // Paste Real Engineer Day modal
+    $("btn-import-day").addEventListener("click", () => {
+      $("import-day-select").value = state.selectedDay;
+      $("import-modal").classList.remove("hidden");
+    });
+
+    $("btn-close-import").addEventListener("click", () => {
+      $("import-modal").classList.add("hidden");
+    });
+
+    $("btn-apply-import").addEventListener("click", async () => {
+      const dayKey = $("import-day-select").value;
+      const lines = $("import-lines")
+        .value.split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length === 0) return;
+
+      const day = window.MOCK_KNOWLEDGE.days[dayKey];
+      day.checkIns = [];
+      for (const line of lines) {
+        const m = line.match(/^(\d{1,2})(?::00)?\s*[-:—]?\s*(.+)$/);
+        if (m) {
+          const hh = String(parseInt(m[1], 10)).padStart(2, "0") + ":00";
+          window.DailyTimeDrafterAgent.addOrUpdateCheckIn(dayKey, hh, m[2].trim());
+        } else {
+          window.DailyTimeDrafterAgent.addOrUpdateCheckIn(dayKey, null, line);
+        }
+      }
+      day.summary = `Imported ${day.checkIns.length} real check-ins for live draft quality testing.`;
+      state.selectedDay = dayKey;
+      $("import-modal").classList.add("hidden");
+      renderKnowledge();
+
+      const dayNames = { tuesday: "Tuesday", wednesday: "Wednesday", thursday: "Thursday" };
+      await handleUserMessage(`Draft my ${dayNames[dayKey]} from the imported check-ins so I can review it.`);
     });
 
     initFlowWidget();
