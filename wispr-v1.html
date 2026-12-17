@@ -62,7 +62,7 @@
 
     .v1-workspace {
       display: grid;
-      grid-template-columns: 300px 1fr;
+      grid-template-columns: 320px 1fr;
       gap: 16px;
       padding: 16px 20px;
       flex: 1;
@@ -87,7 +87,7 @@
 
     .sidebar-panel .panel-body {
       padding: 16px;
-      gap: 16px;
+      gap: 14px;
     }
 
     .section-label {
@@ -114,12 +114,15 @@
       font-size: 12.5px;
       font-weight: 600;
       color: var(--fc-text);
+      gap: 8px;
     }
 
     .sidebar-list {
       display: flex;
       flex-direction: column;
       gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
     }
 
     .sidebar-item {
@@ -130,6 +133,15 @@
       font-size: 12px;
       line-height: 1.4;
       color: var(--fc-text-2);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .sidebar-item-main {
+      flex: 1;
+      min-width: 0;
     }
 
     .sidebar-item strong {
@@ -140,6 +152,75 @@
     .sidebar-item .rd-badge {
       margin-left: 4px;
       vertical-align: middle;
+    }
+
+    .icon-x-btn {
+      border: none;
+      background: transparent;
+      color: var(--fc-muted);
+      cursor: pointer;
+      font-size: 12px;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .icon-x-btn:hover {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .task-search-input {
+      width: 100%;
+      padding: 6px 9px;
+      border: 1px solid var(--fc-border);
+      border-radius: 7px;
+      font-size: 12px;
+      font-family: inherit;
+      background: var(--fc-surface);
+      color: var(--fc-text);
+      margin-bottom: 8px;
+    }
+
+    .task-search-input:focus {
+      outline: none;
+      border-color: var(--fc-accent);
+    }
+
+    .add-task-form {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--fc-border);
+    }
+
+    .add-task-row {
+      display: grid;
+      grid-template-columns: 78px 1fr;
+      gap: 6px;
+    }
+
+    .add-task-row-bottom {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mini-input, .mini-select {
+      padding: 5px 8px;
+      border: 1px solid var(--fc-border);
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-family: inherit;
+      background: var(--fc-surface);
+      color: var(--fc-text);
+      min-width: 0;
+    }
+
+    .mini-select {
+      flex: 1;
     }
 
     .vertical-switch {
@@ -286,6 +367,26 @@
       line-height: 1.45;
     }
 
+    .empty-draft-state {
+      padding: 44px 24px;
+      text-align: center;
+      color: var(--fc-muted);
+    }
+
+    .empty-draft-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--fc-text);
+      margin-bottom: 6px;
+    }
+
+    .empty-draft-desc {
+      font-size: 13px;
+      max-width: 440px;
+      margin: 0 auto 16px;
+      line-height: 1.5;
+    }
+
     /* Live dictation waveform */
     .flow-waveform {
       display: inline-flex;
@@ -321,12 +422,16 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 36px;
+      gap: 6px;
       height: 36px;
+      padding: 0 11px;
       border-radius: 8px;
       border: 1px solid rgba(255, 255, 255, 0.16);
       background: rgba(255, 255, 255, 0.08);
       color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 500;
+      font-family: inherit;
       cursor: pointer;
       flex-shrink: 0;
       transition: all 0.15s ease;
@@ -371,6 +476,42 @@
       font-size: 13.5px;
     }
 
+    .llm-details summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--fc-text);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .llm-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .llm-body {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ai-badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .ai-badge.live {
+      background: #dcfce7;
+      color: #166534;
+    }
+
     @keyframes fcRowFlash {
       0% { background-color: #dbeafe; }
       100% { background-color: transparent; }
@@ -399,7 +540,7 @@
         </div>
         <div>
           <h1 class="brand-title">Flow Check-in</h1>
-          <p class="brand-subtitle">Voice-first daily time &amp; progress capture</p>
+          <p class="brand-subtitle">Type-first daily time &amp; progress capture (with optional dictation)</p>
         </div>
       </div>
 
@@ -415,36 +556,36 @@
         <button id="btn-demo-reminder" class="btn btn-secondary btn-sm">
           Preview Nudge
         </button>
-        <button id="btn-reset" class="btn btn-ghost btn-sm">Reset</button>
+        <button id="btn-reset" class="btn btn-ghost btn-sm">Clear Day</button>
       </div>
     </header>
 
     <!-- Main 2-Column Workspace -->
     <main class="v1-workspace">
-      <!-- LEFT PANEL: Preferences & Task/Matter Context -->
+      <!-- LEFT PANEL: Preferences, AI Matcher & Editable Tasks -->
       <aside class="panel sidebar-panel">
         <div class="panel-body">
           <div>
             <div class="section-label">Preferences</div>
             <div class="sidebar-block">
               <label class="field" style="margin-bottom:10px;">
-                <span>Check-in Nudge Interval</span>
+                <span>Check-in Nudge</span>
                 <select id="v1-nudge-mins">
-                  <option value="30">Every 30 minutes</option>
-                  <option value="45">Every 45 minutes</option>
-                  <option value="60" selected>Every 1 hour</option>
-                  <option value="90">Every 90 minutes</option>
+                  <option value="0" selected>Off (Manual only)</option>
+                  <option value="eod">End of day (17:00)</option>
                   <option value="120">Every 2 hours</option>
+                  <option value="90">Every 90 minutes</option>
+                  <option value="60">Every 1 hour</option>
                 </select>
               </label>
 
               <label class="field" style="margin-bottom:10px;">
                 <span>Hold-to-Check-In Hotkey</span>
                 <select id="v1-hotkey">
-                  <option value="CapsLock">CapsLock</option>
-                  <option value="Alt">Alt / Option</option>
-                  <option value="Control">Ctrl</option>
+                  <option value="Alt" selected>Alt / Option</option>
                   <option value="F8">F8</option>
+                  <option value="Control">Ctrl</option>
+                  <option value="CapsLock">CapsLock</option>
                 </select>
               </label>
 
@@ -458,18 +599,57 @@
             </div>
           </div>
 
+          <!-- Optional LLM Matching -->
+          <div class="sidebar-block">
+            <details class="llm-details">
+              <summary>
+                <span>AI Matcher</span>
+                <span id="ai-mode-badge" class="ai-badge">Local Smart</span>
+              </summary>
+              <div class="llm-body">
+                <label class="field">
+                  <span>Provider</span>
+                  <select id="v1-llm-provider">
+                    <option value="local" selected>Local Smart Matcher (Offline)</option>
+                    <option value="gemini">Gemini (gemini-2.5-flash)</option>
+                    <option value="openai">OpenAI (gpt-4o-mini)</option>
+                  </select>
+                </label>
+                <label class="field" id="v1-llm-key-wrap" style="display:none;">
+                  <span>API Key (stored locally in browser)</span>
+                  <input id="v1-llm-key" type="password" class="mini-input" placeholder="Paste API key..." autocomplete="off" />
+                </label>
+                <div class="helper-text" style="margin:0;">
+                  AI matches natural text to tasks &amp; flags ambiguity, but never alters locked R&amp;D/Billable tags.
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- Editable & Searchable Tasks -->
           <div class="sidebar-block">
             <div class="sidebar-block-header">
               <span id="tasks-card-title">Asana Tasks</span>
-              <span class="mini-tag">Read-only tags</span>
+              <span class="mini-tag">Locked tags</span>
             </div>
+            <input id="v1-task-search" type="text" class="task-search-input" placeholder="Filter tasks by ID or name..." />
             <div id="v1-tasks-list" class="sidebar-list"></div>
+            <form id="v1-add-task-form" class="add-task-form">
+              <div class="add-task-row">
+                <input id="new-task-id" type="text" class="mini-input" placeholder="ID (AS-501)" required />
+                <input id="new-task-name" type="text" class="mini-input" placeholder="Task / matter name" required />
+              </div>
+              <div class="add-task-row-bottom">
+                <select id="new-task-tag" class="mini-select"></select>
+                <button type="submit" class="btn btn-secondary btn-sm">+ Add</button>
+              </div>
+            </form>
           </div>
 
           <div class="sidebar-block">
             <div class="sidebar-block-header">
               <span>Today's Check-ins</span>
-              <span id="v1-checkin-count" class="count-badge">0/6</span>
+              <span id="v1-checkin-count" class="count-badge">0 logged</span>
             </div>
             <div id="v1-checkins-list" class="sidebar-list"></div>
           </div>
@@ -514,10 +694,10 @@
           <button type="button" id="btn-reminder-close" class="flow-reminder-x" title="Dismiss">✕</button>
         </div>
         <p id="flow-reminder-text" class="flow-reminder-text">
-          You haven't logged an update in the past hour. Would you like to add one?
+          Ready to log a quick update for today?
         </p>
         <div class="flow-reminder-actions">
-          <button type="button" id="btn-reminder-update" class="flow-reminder-cta">Update now</button>
+          <button type="button" id="btn-reminder-update" class="flow-reminder-cta">Check in now</button>
           <span id="flow-reminder-countdown" class="flow-reminder-timer">30s</span>
         </div>
       </div>
@@ -528,11 +708,11 @@
 
     <button type="button" id="btn-flow-trigger" class="flow-dock-pill">
       <span class="flow-mic-dot"></span>
-      <span class="flow-dock-text">Hold <kbd id="flow-hotkey-label">CapsLock</kbd> to check in</span>
+      <span class="flow-dock-text">Hold <kbd id="flow-hotkey-label">Alt</kbd> or click to check in</span>
     </button>
   </div>
 
-  <!-- Floating Check-in Input Bar -->
+  <!-- Floating Check-in Input Bar (Typing-first + Optional Dictation) -->
   <div id="flow-overlay" class="flow-overlay hidden" role="dialog" aria-label="Quick Check-in">
     <div class="flow-bar">
       <div class="flow-bar-top">
@@ -541,39 +721,42 @@
           <span id="flow-waveform" class="flow-waveform hidden" aria-hidden="true">
             <span></span><span></span><span></span><span></span><span></span>
           </span>
-          <span id="flow-status-text" class="flow-status-text">Quick Check-in</span>
+          <span id="flow-status-text" class="flow-status-text">Quick Check-in (Type or Dictate)</span>
         </div>
         <div class="flow-selectors">
-          <select id="flow-hour-select" class="flow-select">
+          <select id="flow-hour-select" class="flow-select" title="Default start hour if no time is mentioned">
             <option value="09:00">09:00</option>
             <option value="10:00">10:00</option>
             <option value="11:00">11:00</option>
+            <option value="13:00">13:00</option>
             <option value="14:00">14:00</option>
             <option value="15:00">15:00</option>
             <option value="16:00">16:00</option>
+            <option value="17:00">17:00</option>
           </select>
           <button type="button" id="btn-flow-close" class="flow-icon-btn" title="Close (Esc)">✕</button>
         </div>
       </div>
       <form id="flow-form" class="flow-input-row">
-        <button type="button" id="btn-flow-mic" class="flow-mic-btn" title="Dictate with microphone">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="9" y="2" width="6" height="12" rx="3"></rect>
-            <path d="M5 10a7 7 0 0 0 14 0"></path>
-            <line x1="12" y1="19" x2="12" y2="22"></line>
-          </svg>
-        </button>
         <input
           id="flow-input"
           type="text"
           class="flow-input"
-          placeholder="Speak or type what you worked on... e.g. OAuth refresh from 2 to 3PM and billing from 3 to 3:30"
+          placeholder="Type what you worked on... e.g. OAuth refresh 2 to 3PM and billing cleanup 3 to 3:30"
           autocomplete="off"
         />
-        <button type="submit" class="flow-submit-btn">Log &amp; Match ↵</button>
+        <button type="button" id="btn-flow-mic" class="flow-mic-btn" title="Optional voice dictation">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+            <path d="M5 10a7 7 0 0 0 14 0"></path>
+            <line x1="12" y1="19" x2="12" y2="22"></line>
+          </svg>
+          <span id="btn-flow-mic-label">Dictate</span>
+        </button>
+        <button type="submit" id="btn-flow-submit" class="flow-submit-btn">Log &amp; Match ↵</button>
       </form>
       <div class="flow-bar-footer">
-        <span>Supports single or multiple time ranges (e.g. "at 2PM" or "from 2 to 3PM and 3 to 3:30")</span>
+        <span>Office-friendly typing by default • Supports multiple ranges (e.g. "2 to 3PM and 3 to 3:30")</span>
         <span>Esc to close</span>
       </div>
     </div>
@@ -581,7 +764,8 @@
 
   <script>
     (function () {
-      const DEFAULT_HOURS = ["09:00", "10:00", "11:00", "14:00", "15:00", "16:00"];
+      const STORAGE_KEY = "flow_checkin_v2_state";
+      const DEFAULT_HOURS = ["09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
 
       function minsToHHMM(totalMins) {
         const clamped = ((totalMins % 1440) + 1440) % 1440;
@@ -612,7 +796,6 @@
         } else if (fallbackMeridiem === "am" && h === 12) {
           h = 0;
         } else if (h >= 1 && h <= 6) {
-          // Workday heuristic: bare 1..6 means 13:00..18:00
           h += 12;
         }
         return h * 60 + m;
@@ -620,74 +803,49 @@
 
       function parseSingleTimeRange(text) {
         if (!text) return null;
-        // 1. Time range: "from 2 to 3PM", "2-3pm", "3 to 3:30", "14:00 - 15:30"
         const rangeRe = /\b(?:from\s+)?(2[0-3]|1\d|0?[1-9])(?::([0-5]\d))?\s*(am|pm)?\s*(?:to|until|til|-|–|—)\s*(2[0-3]|1\d|0?[1-9])(?::([0-5]\d))?\s*(am|pm)?\b/i;
         const rm = text.match(rangeRe);
         if (rm) {
           const [, h1, m1, mer1, h2, m2, mer2] = rm;
-          // Avoid matching hyphenated IDs like "AS-101" or "1-2" without context unless meridiem/colon/from/to is present
           const hasTimeCue = Boolean(mer1 || mer2 || m1 || m2 || /\b(?:from|to|until|til)\b/i.test(rm[0]));
           if (hasTimeCue) {
             const endMer = mer2 ? mer2.toLowerCase() : null;
             let startMin = toMinutes(h1, m1, mer1, endMer);
             let endMin = toMinutes(h2, m2, mer2, mer1 ? mer1.toLowerCase() : null);
-            // Handle cross-noon like "from 11 to 1pm" where start should stay 11:00 AM
             if (!mer1 && endMer === "pm" && startMin >= endMin) {
               startMin = toMinutes(h1, m1, "am", null);
             }
             if (endMin > startMin && endMin - startMin <= 12 * 60) {
-              const duration = (endMin - startMin) / 60;
               return {
                 start: minsToHHMM(startMin),
                 end: minsToHHMM(endMin),
                 startMin,
                 endMin,
-                duration
+                duration: (endMin - startMin) / 60
               };
             }
           }
         }
 
-        // 2. Single explicit AM/PM: "2PM", "2:30 pm", "10am"
         const ampm = text.match(/\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b/i);
         if (ampm) {
           const startMin = toMinutes(ampm[1], ampm[2], ampm[3], null);
           const endMin = startMin + 60;
-          return {
-            start: minsToHHMM(startMin),
-            end: minsToHHMM(endMin),
-            startMin,
-            endMin,
-            duration: 1
-          };
+          return { start: minsToHHMM(startMin), end: minsToHHMM(endMin), startMin, endMin, duration: 1 };
         }
 
-        // 3. Single explicit HH:MM: "14:00", "09:30", "3:30"
         const hhmm = text.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
         if (hhmm) {
           const startMin = toMinutes(hhmm[1], hhmm[2], null, null);
           const endMin = startMin + 60;
-          return {
-            start: minsToHHMM(startMin),
-            end: minsToHHMM(endMin),
-            startMin,
-            endMin,
-            duration: 1
-          };
+          return { start: minsToHHMM(startMin), end: minsToHHMM(endMin), startMin, endMin, duration: 1 };
         }
 
-        // 4. Preposition + bare hour: "at 2", "@ 3", "at 14"
         const bare = text.match(/\b(?:at|@)\s*(2[0-3]|1\d|0?[1-9])\b/i);
         if (bare) {
           const startMin = toMinutes(bare[1], null, null, null);
           const endMin = startMin + 60;
-          return {
-            start: minsToHHMM(startMin),
-            end: minsToHHMM(endMin),
-            startMin,
-            endMin,
-            duration: 1
-          };
+          return { start: minsToHHMM(startMin), end: minsToHHMM(endMin), startMin, endMin, duration: 1 };
         }
 
         return null;
@@ -697,7 +855,6 @@
         const trimmed = (rawText || "").trim();
         if (!trimmed) return [];
 
-        // Try splitting into multiple clauses only when at least 2 clauses contain their own time expression
         const splitters = [
           /\s*(?:;|\n)+\s*/,
           /,?\s+\b(?:and\s+then|and|then)\b\s+/i,
@@ -725,13 +882,14 @@
         }));
       }
 
-      const VERTICALS = {
+      const DEFAULT_VERTICALS = {
         engineering: {
           name: "Engineering (Asana • R&D)",
           systemName: "Asana",
           tasksTitle: "Asana Tasks (R&D Locked)",
           tagHeader: "R&D (Locked)",
           positiveTag: "R&D Qualified",
+          negativeTag: "Non-R&D",
           tasks: [
             { id: "AS-101", name: "OAuth Token Refresh & Login Session Fix", tag: "R&D Qualified", keywords: ["oauth", "token", "tok", "refresh", "session"] },
             { id: "AS-102", name: "Login UI Error States & SSO Redirect", tag: "Non-R&D", keywords: ["sso", "redirect", "banner", "error state"] },
@@ -739,11 +897,10 @@
             { id: "AS-305", name: "API Rate Limiter Benchmark", tag: "R&D Qualified", keywords: ["rate limiter", "benchmark", "redis", "k6", "burst", "p99"] },
             { id: "AS-410", name: "Onboarding Docs & Runbook Update", tag: "Non-R&D", keywords: ["onboarding", "runbook", "runbk", "docs", "readme"] }
           ],
-          initialCheckIns: {},
           quickSamples: [
             { label: "▶ 09:00 Rate limiter (R&D)", text: "k6 redis burst load test + p99 profile at 9am" },
             { label: "▶ 10:00 Vague login fix", text: "login fix at 10am" },
-            { label: "▶ 14:00–15:30 Multi-task (1h + 30m)", text: "I did oauth token refresh for AS-101 from 2 to 3PM and did billing cleanup for AS-204 from 3 to 3:30" },
+            { label: "▶ 14:00–15:30 Multi-task (1h + 30m)", text: "oauth token refresh for AS-101 from 2 to 3PM and billing cleanup for AS-204 from 3 to 3:30" },
             { label: "▶ 15:30–17:00 Runbook + Benchmark", text: "runbook rollback docs from 3:30 to 4 and rate limiter benchmark from 4 to 5PM" },
             { label: "▶ 16:00 Ambiguous (2 tasks)", text: "billing tax check and readme update at 4PM" }
           ]
@@ -754,13 +911,13 @@
           tasksTitle: "Client Matters (Billable Locked)",
           tagHeader: "Billing (Locked)",
           positiveTag: "Billable",
+          negativeTag: "Non-Billable",
           tasks: [
             { id: "MAT-401", name: "Acme M&A Share Purchase Agreement", tag: "Billable", keywords: ["acme", "spa", "m&a", "redline", "indemnity", "purchase"] },
             { id: "MAT-402", name: "EU AI Act Regulatory Advisory Memo", tag: "Billable", keywords: ["ai act", "regulatory", "memo", "gdpr", "compliance"] },
             { id: "MAT-409", name: "Q1 Client Pitch & Proposal Deck", tag: "Non-Billable", keywords: ["pitch", "proposal", "deck", "rfp"] },
             { id: "MAT-415", name: "Internal Practice Group Sync", tag: "Non-Billable", keywords: ["internal", "practice", "admin", "staffing"] }
           ],
-          initialCheckIns: {},
           quickSamples: [
             { label: "▶ 09:00 Acme SPA redline", text: "redlined indemnity clause on acme spa at 9am" },
             { label: "▶ 10:00 Vague client call", text: "client call at 10am" },
@@ -770,13 +927,27 @@
         }
       };
 
+      function cloneDefaultTasks(vKey) {
+        return DEFAULT_VERTICALS[vKey].tasks.map((t) => ({ ...t, keywords: [...(t.keywords || [])] }));
+      }
+
       const state = {
         vertical: "engineering",
         hours: [...DEFAULT_HOURS],
-        nudgeMinutes: 60,
+        nudgeSetting: "0",
         focusMode: false,
-        hotkey: "CapsLock",
-        entries: [],
+        hotkey: "Alt",
+        llmProvider: "local",
+        llmKey: "",
+        taskSearch: "",
+        tasksByVertical: {
+          engineering: cloneDefaultTasks("engineering"),
+          consulting: cloneDefaultTasks("consulting")
+        },
+        entriesByVertical: {
+          engineering: [],
+          consulting: []
+        },
         rows: [],
         editedIds: new Set(),
         renderedAt: Date.now(),
@@ -791,18 +962,68 @@
         lastAddedKeys: new Set()
       };
 
+      function saveState() {
+        try {
+          const payload = {
+            vertical: state.vertical,
+            nudgeSetting: state.nudgeSetting,
+            focusMode: state.focusMode,
+            hotkey: state.hotkey,
+            llmProvider: state.llmProvider,
+            llmKey: state.llmKey,
+            tasksByVertical: state.tasksByVertical,
+            entriesByVertical: state.entriesByVertical
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (_) {}
+      }
+
+      function hydrateState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (saved.vertical && DEFAULT_VERTICALS[saved.vertical]) state.vertical = saved.vertical;
+          if (saved.nudgeSetting !== undefined) state.nudgeSetting = String(saved.nudgeSetting);
+          if (typeof saved.focusMode === "boolean") state.focusMode = saved.focusMode;
+          if (saved.hotkey) state.hotkey = saved.hotkey;
+          if (saved.llmProvider) state.llmProvider = saved.llmProvider;
+          if (typeof saved.llmKey === "string") state.llmKey = saved.llmKey;
+          if (saved.tasksByVertical?.engineering) state.tasksByVertical.engineering = saved.tasksByVertical.engineering;
+          if (saved.tasksByVertical?.consulting) state.tasksByVertical.consulting = saved.tasksByVertical.consulting;
+          if (Array.isArray(saved.entriesByVertical?.engineering)) state.entriesByVertical.engineering = saved.entriesByVertical.engineering;
+          if (Array.isArray(saved.entriesByVertical?.consulting)) state.entriesByVertical.consulting = saved.entriesByVertical.consulting;
+        } catch (_) {}
+      }
+
       const $ = (id) => document.getElementById(id);
       const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-      function matchCheckIn(text) {
-        const cfg = VERTICALS[state.vertical];
+      function getCurrentTasks() {
+        return state.tasksByVertical[state.vertical];
+      }
+
+      function getCurrentEntries() {
+        return state.entriesByVertical[state.vertical];
+      }
+
+      function setCurrentEntries(arr) {
+        state.entriesByVertical[state.vertical] = arr;
+      }
+
+      function matchCheckInLocal(text) {
+        const tasks = getCurrentTasks();
         const lower = text.toLowerCase();
         const hits = [];
-        for (const t of cfg.tasks) {
+
+        for (const t of tasks) {
           if (lower.includes(t.id.toLowerCase()) || lower.includes(t.name.toLowerCase())) {
             return { status: "matched", task: t, note: null };
           }
-          if (t.keywords.some((kw) => lower.includes(kw))) {
+          const kws = (t.keywords && t.keywords.length)
+            ? t.keywords
+            : t.name.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
+          if (kws.some((kw) => lower.includes(kw.toLowerCase()))) {
             hits.push(t);
           }
         }
@@ -821,6 +1042,66 @@
         };
       }
 
+      async function matchCheckInWithLLM(rawText, fallbackStart) {
+        const tasks = getCurrentTasks();
+        const taskList = tasks.map((t) => ({ id: t.id, name: t.name, lockedTag: t.tag }));
+        const systemPrompt = [
+          "You parse a user's short daily work check-in into structured time entries.",
+          "STRICT GUARDRAILS:",
+          "1. Only match a taskId from the provided task list. If vague or ambiguous between multiple tasks, set taskId to null, status to 'unsure', and explain briefly in note.",
+          "2. Never invent work or guess a task when uncertain.",
+          "3. Split into multiple entries if the user describes multiple time ranges.",
+          `4. If no time is given, use start='${fallbackStart}' and duration=1.`,
+          "5. Return ONLY valid JSON matching: { \"entries\": [ { \"start\": \"HH:MM\", \"end\": \"HH:MM\", \"duration\": 1, \"taskId\": \"ID or null\", \"status\": \"matched|unsure\", \"note\": \"string or null\", \"progress\": \"clean concise summary\" } ] }",
+          "",
+          "Task list:",
+          JSON.stringify(taskList)
+        ].join("\n");
+
+        let outText = "";
+        if (state.llmProvider === "gemini") {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.llmKey)}`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: [{ role: "user", parts: [{ text: rawText }] }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          });
+          if (!res.ok) throw new Error(`Gemini ${res.status}`);
+          const data = await res.json();
+          outText = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("\n") || "";
+        } else if (state.llmProvider === "openai") {
+          const res = await fetch("https://api.openai.com/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${state.llmKey}`
+            },
+            body: JSON.stringify({
+              model: "gpt-4o-mini",
+              response_format: { type: "json_object" },
+              messages: [
+                { role: "system", content: systemPrompt },
+                { role: "user", content: rawText }
+              ]
+            })
+          });
+          if (!res.ok) throw new Error(`OpenAI ${res.status}`);
+          const data = await res.json();
+          outText = data?.choices?.[0]?.message?.content || "";
+        }
+
+        const cleaned = outText.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+        const parsed = JSON.parse(cleaned);
+        if (!Array.isArray(parsed.entries) || parsed.entries.length === 0) {
+          throw new Error("Empty LLM response");
+        }
+        return parsed.entries;
+      }
+
       function ensureHourSlot(hr) {
         if (!hr) return;
         if (!state.hours.includes(hr)) {
@@ -837,60 +1118,71 @@
         if (state.hours.includes(prev)) sel.value = prev;
       }
 
-      function upsertEntry(start, end, duration, text) {
-        const startMin = hhmmToMins(start);
-        const endMin = hhmmToMins(end);
-        const key = `${start}-${end}`;
-        // Replace any existing entry with the same start time (e.g. overwriting an existing 10:00 or 14:00 slot)
-        state.entries = state.entries.filter((e) => e.start !== start && e.key !== key);
-        state.entries.push({ key, start, end, startMin, endMin, duration, text });
-        state.entries.sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+      function upsertEntry(entryObj) {
+        const startMin = hhmmToMins(entryObj.start);
+        const endMin = hhmmToMins(entryObj.end);
+        const key = `${entryObj.start}-${entryObj.end}`;
+        const entries = getCurrentEntries().filter((e) => e.key !== key && e.start !== entryObj.start);
+        entries.push({
+          key,
+          start: entryObj.start,
+          end: entryObj.end,
+          startMin,
+          endMin,
+          duration: entryObj.duration,
+          text: entryObj.text,
+          matchedTaskId: entryObj.matchedTaskId ?? null,
+          matchedStatus: entryObj.matchedStatus ?? null,
+          matchedNote: entryObj.matchedNote ?? null,
+          progress: entryObj.progress ?? null
+        });
+        entries.sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+        setCurrentEntries(entries);
+        saveState();
+        return key;
+      }
+
+      function deleteEntryByKey(key) {
+        setCurrentEntries(getCurrentEntries().filter((e) => e.key !== key));
+        saveState();
+        rebuildRows();
+        renderAll();
       }
 
       function rebuildRows() {
-        const coveredDefaults = new Set();
-        for (const h of DEFAULT_HOURS) {
-          const hm = hhmmToMins(h);
-          if (state.entries.some((e) => e.startMin <= hm && hm < e.endMin)) {
-            coveredDefaults.add(h);
-          }
-        }
-
+        const tasks = getCurrentTasks();
+        const entries = getCurrentEntries();
         const combined = [];
-        for (const e of state.entries) {
-          const m = matchCheckIn(e.text);
+
+        for (const e of entries) {
+          let task = e.matchedTaskId ? tasks.find((t) => t.id === e.matchedTaskId) : null;
+          let status = e.matchedStatus;
+          let note = e.matchedNote;
+
+          if (!status) {
+            const m = matchCheckInLocal(e.text);
+            task = m.task;
+            status = m.status;
+            note = m.note;
+          } else if (status === "matched" && !task) {
+            status = "unsure";
+            note = "Task no longer exists. Please select a task/matter.";
+          }
+
           const isExactHour = e.duration === 1 && e.start.endsWith(":00") && e.end.endsWith(":00");
           combined.push({
             id: e.key,
             hour: isExactHour ? e.start : `${e.start}–${e.end}`,
             startMin: e.startMin,
             duration: e.duration,
-            status: m.status,
+            status,
             checkIn: e.text,
-            taskId: m.task ? m.task.id : "",
-            taskName: m.task ? m.task.name : "",
-            tag: m.task ? m.task.tag : "",
-            note: m.note,
-            progress: e.text.charAt(0).toUpperCase() + e.text.slice(1)
+            taskId: task ? task.id : "",
+            taskName: task ? task.name : "",
+            tag: task ? task.tag : "",
+            note,
+            progress: e.progress || (e.text.charAt(0).toUpperCase() + e.text.slice(1))
           });
-        }
-
-        for (const h of DEFAULT_HOURS) {
-          if (!coveredDefaults.has(h)) {
-            combined.push({
-              id: h,
-              hour: h,
-              startMin: hhmmToMins(h),
-              duration: 1,
-              status: "unaccounted",
-              checkIn: null,
-              taskId: "",
-              taskName: "",
-              tag: "",
-              note: "No check-in logged. Fill in before approving.",
-              progress: ""
-            });
-          }
         }
 
         combined.sort((a, b) => a.startMin - b.startMin);
@@ -905,20 +1197,28 @@
 
       function loadVertical(vKey) {
         state.vertical = vKey;
+        state.taskSearch = "";
+        $("v1-task-search").value = "";
         state.hours = [...DEFAULT_HOURS];
         syncHourSelectOptions();
-        state.entries = [];
-        const init = VERTICALS[vKey].initialCheckIns;
-        for (const [hr, txt] of Object.entries(init)) {
-          const sm = hhmmToMins(hr);
-          upsertEntry(hr, minsToHHMM(sm + 60), 1, txt);
-        }
+        saveState();
         rebuildRows();
         renderAll();
       }
 
+      function syncAIModeUI() {
+        $("v1-llm-provider").value = state.llmProvider;
+        $("v1-llm-key").value = state.llmKey;
+        $("v1-llm-key-wrap").style.display = state.llmProvider === "local" ? "none" : "flex";
+        const badge = $("ai-mode-badge");
+        const isLive = state.llmProvider !== "local" && state.llmKey.trim().length > 8;
+        badge.textContent = isLive ? `${state.llmProvider.toUpperCase()} Live` : "Local Smart";
+        badge.classList.toggle("live", isLive);
+      }
+
       function renderAll() {
-        const cfg = VERTICALS[state.vertical];
+        const cfg = DEFAULT_VERTICALS[state.vertical];
+        const tasks = getCurrentTasks();
 
         document.querySelectorAll(".vertical-btn").forEach((b) => {
           b.classList.toggle("active", b.dataset.vertical === state.vertical);
@@ -927,29 +1227,59 @@
         $("tasks-card-title").textContent = cfg.tasksTitle;
         $("m-qualified-label").textContent = cfg.positiveTag;
 
-        $("v1-tasks-list").innerHTML = cfg.tasks
-          .map((t) => {
-            const cls = t.tag === cfg.positiveTag ? "rd-yes" : "rd-no";
-            return `<div class="sidebar-item"><strong>${esc(t.id)}</strong> — ${esc(t.name)} <span class="rd-badge ${cls}">${esc(t.tag)}</span></div>`;
-          })
-          .join("");
+        // Tag dropdown for adding a new task
+        $("new-task-tag").innerHTML = `
+          <option value="${esc(cfg.positiveTag)}">${esc(cfg.positiveTag)}</option>
+          <option value="${esc(cfg.negativeTag)}">${esc(cfg.negativeTag)}</option>
+        `;
 
-        const loggedCount = state.entries.length;
-        $("v1-checkin-count").textContent = `${loggedCount}/${state.rows.length}`;
-        $("v1-checkins-list").innerHTML = state.rows.map((r) => {
-          return r.checkIn
-            ? `<div class="sidebar-item"><span class="kb-time">${esc(r.hour)}</span>${esc(r.checkIn)}</div>`
-            : `<div class="sidebar-item"><span class="kb-time">${esc(r.hour)}</span><span class="kb-missing">No check-in</span></div>`;
-        }).join("");
+        // Filtered Tasks list
+        const q = state.taskSearch.trim().toLowerCase();
+        const visibleTasks = q
+          ? tasks.filter((t) => t.id.toLowerCase().includes(q) || t.name.toLowerCase().includes(q))
+          : tasks;
 
-        // Quick samples (interactive chat playback)
+        $("v1-tasks-list").innerHTML = visibleTasks.length
+          ? visibleTasks
+              .map((t) => {
+                const cls = t.tag === cfg.positiveTag ? "rd-yes" : "rd-no";
+                return `
+                  <div class="sidebar-item">
+                    <div class="sidebar-item-main">
+                      <strong>${esc(t.id)}</strong> — ${esc(t.name)}
+                      <span class="rd-badge ${cls}">${esc(t.tag)}</span>
+                    </div>
+                    <button type="button" class="icon-x-btn" data-remove-task="${esc(t.id)}" title="Remove task">✕</button>
+                  </div>`;
+              })
+              .join("")
+          : `<div class="sidebar-item"><span class="kb-missing">No matching tasks</span></div>`;
+
+        document.querySelectorAll("[data-remove-task]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.removeTask;
+            state.tasksByVertical[state.vertical] = getCurrentTasks().filter((t) => t.id !== id);
+            saveState();
+            rebuildRows();
+            renderAll();
+          });
+        });
+
+        // Today's check-ins list
+        const loggedCount = state.rows.length;
+        const totalDraftHrs = state.rows.reduce((acc, r) => acc + (r.duration || 1), 0);
+        $("v1-checkin-count").textContent = loggedCount ? `${loggedCount} (${formatDuration(totalDraftHrs)})` : "0 logged";
+        $("v1-checkins-list").innerHTML = loggedCount
+          ? state.rows
+              .map((r) => `<div class="sidebar-item"><div class="sidebar-item-main"><span class="kb-time">${esc(r.hour)}</span>${esc(r.checkIn)}</div></div>`)
+              .join("")
+          : `<div class="sidebar-item"><span class="kb-missing">No entries logged yet today</span></div>`;
+
+        // Quick sample chips
         $("v1-quick-samples").innerHTML =
-          `<span class="hint-label">Test check-ins:</span>` +
+          `<span class="hint-label">Quick examples:</span>` +
           cfg.quickSamples
-            .map(
-              (s, i) =>
-                `<button type="button" class="chip" data-sample-idx="${i}">${esc(s.label)}</button>`
-            )
+            .map((s, i) => `<button type="button" class="chip" data-sample-idx="${i}">${esc(s.label)}</button>`)
             .join("");
 
         document.querySelectorAll("[data-sample-idx]").forEach((btn) => {
@@ -973,96 +1303,114 @@
             : "—";
         $("m-review").textContent = state.reviewSeconds !== null ? `${state.reviewSeconds}s` : "—";
 
-        // Draft Table
+        // Draft Table (Flexible: only logged entries!)
         const unresolved = state.rows.filter((r) => !r.taskId || !r.progress.trim() || r.status === "unsure").length;
-        const canApprove = !state.approved && unresolved === 0;
+        const hasRows = state.rows.length > 0;
+        const canApprove = hasRows && !state.approved && unresolved === 0;
 
-        const pill = state.approved
+        const pill = !hasRows
+          ? `<span class="status-pill" style="background:#f1f5f9;color:#475569;">Waiting for check-ins</span>`
+          : state.approved
           ? `<span class="status-pill pill-green">Approved &amp; Synced (${esc(state.postedAt)})</span>`
           : canApprove
-          ? `<span class="status-pill pill-green">All ${state.rows.length} hours ready</span>`
-          : `<span class="status-pill pill-amber">${unresolved} hour(s) need review</span>`;
+          ? `<span class="status-pill pill-green">${formatDuration(totalDraftHrs)} ready to approve</span>`
+          : `<span class="status-pill pill-amber">${unresolved} entry(s) need confirmation</span>`;
 
-        const rowsHtml = state.rows
-          .map((r, idx) => {
-            const baseCls = state.approved
-              ? "draft-row-approved"
-              : r.status === "unaccounted"
-              ? "draft-row-unaccounted"
-              : r.status === "unsure"
-              ? "draft-row-unsure"
-              : "";
-            const rowCls = state.lastAddedKeys.has(r.id) ? `${baseCls} draft-row-just-added`.trim() : baseCls;
-            const selCls = !r.taskId
-              ? r.status === "unsure"
-                ? "draft-select needs-confirm"
-                : "draft-select needs-attention"
-              : "draft-select";
-            const opts = [
-              `<option value="">— Select —</option>`,
-              ...cfg.tasks.map(
-                (t) => `<option value="${t.id}" ${r.taskId === t.id ? "selected" : ""}>${esc(t.id)}: ${esc(t.name)}</option>`
-              )
-            ].join("");
-            const tagBadge = r.tag
-              ? `<span class="rd-badge ${r.tag === cfg.positiveTag ? "rd-yes" : "rd-no"}">${esc(r.tag)}</span>`
-              : `<span class="rd-badge rd-no">—</span>`;
+        const tableContent = !hasRows
+          ? `
+            <div class="empty-draft-state">
+              <div class="empty-draft-title">No check-ins logged yet</div>
+              <div class="empty-draft-desc">
+                Hold <strong>${esc(state.hotkey)}</strong> anywhere or click below to type (or dictate) what you worked on. Only entries you log appear here—no empty-hour busywork.
+              </div>
+              <button type="button" id="btn-empty-checkin" class="btn btn-primary btn-sm">+ New Check-in</button>
+            </div>`
+          : `
+            <div class="draft-table-wrap">
+              <table class="draft-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Your Check-in</th>
+                    <th>Matched Item</th>
+                    <th>${esc(cfg.tagHeader)}</th>
+                    <th>Progress Entry</th>
+                    <th style="width:36px;"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.rows
+                    .map((r, idx) => {
+                      const baseCls = state.approved
+                        ? "draft-row-approved"
+                        : r.status === "unsure"
+                        ? "draft-row-unsure"
+                        : "";
+                      const rowCls = state.lastAddedKeys.has(r.id) ? `${baseCls} draft-row-just-added`.trim() : baseCls;
+                      const selCls = !r.taskId ? "draft-select needs-confirm" : "draft-select";
+                      const opts = [
+                        `<option value="">— Select —</option>`,
+                        ...tasks.map(
+                          (t) => `<option value="${esc(t.id)}" ${r.taskId === t.id ? "selected" : ""}>${esc(t.id)}: ${esc(t.name)}</option>`
+                        )
+                      ].join("");
+                      const tagBadge = r.tag
+                        ? `<span class="rd-badge ${r.tag === cfg.positiveTag ? "rd-yes" : "rd-no"}">${esc(r.tag)}</span>`
+                        : `<span class="rd-badge rd-no">—</span>`;
 
-            return `
-              <tr class="${rowCls}">
-                <td class="draft-hour-cell"><strong>${esc(r.hour)}</strong><div class="row-hint">${formatDuration(r.duration || 1)}</div></td>
-                <td>${r.checkIn ? esc(r.checkIn) : '<span class="row-error">Unaccounted — no check-in</span>'}</td>
-                <td>
-                  <select class="${selCls}" data-row-idx="${idx}" data-field="taskId" ${state.approved ? "disabled" : ""}>${opts}</select>
-                  ${r.note ? `<div class="${r.status === "unaccounted" ? "row-error" : "row-warning"}">${esc(r.note)}</div>` : ""}
-                </td>
-                <td style="white-space:nowrap;">${tagBadge}</td>
-                <td>
-                  <textarea rows="2" class="draft-input draft-textarea ${!r.progress.trim() ? "needs-attention" : ""}" data-row-idx="${idx}" data-field="progress" placeholder="Fill in progress note..." ${state.approved ? "disabled" : ""}>${esc(r.progress)}</textarea>
-                </td>
-              </tr>`;
-          })
-          .join("");
+                      return `
+                        <tr class="${rowCls}">
+                          <td class="draft-hour-cell"><strong>${esc(r.hour)}</strong><div class="row-hint">${formatDuration(r.duration || 1)}</div></td>
+                          <td>${esc(r.checkIn)}</td>
+                          <td>
+                            <select class="${selCls}" data-row-idx="${idx}" data-field="taskId" ${state.approved ? "disabled" : ""}>${opts}</select>
+                            ${r.note ? `<div class="row-warning">${esc(r.note)}</div>` : ""}
+                          </td>
+                          <td style="white-space:nowrap;">${tagBadge}</td>
+                          <td>
+                            <textarea rows="2" class="draft-input draft-textarea ${!r.progress.trim() ? "needs-attention" : ""}" data-row-idx="${idx}" data-field="progress" placeholder="Fill in progress note..." ${state.approved ? "disabled" : ""}>${esc(r.progress)}</textarea>
+                          </td>
+                          <td>
+                            ${state.approved ? "" : `<button type="button" class="icon-x-btn" data-delete-entry="${esc(r.id)}" title="Delete entry">✕</button>`}
+                          </td>
+                        </tr>`;
+                    })
+                    .join("")}
+                </tbody>
+              </table>
+            </div>`;
 
-        const footerText = state.approved
-          ? `<span class="draft-ready-msg">Synced ${state.rows.length} entries to ${esc(cfg.systemName)} • <strong>${state.uneditedRate}% accepted unedited</strong> • <strong>${state.reviewSeconds}s</strong> review${state.reviewSeconds < 10 ? " • ⚠ Fast approval (<10s)" : ""}</span>`
+        const footerText = !hasRows
+          ? `<span class="draft-subtitle">Log at least 1 entry to approve &amp; sync.</span>`
+          : state.approved
+          ? `<span class="draft-ready-msg">Synced ${state.rows.length} entry(s) (${formatDuration(totalLoggedHrs)}) to ${esc(cfg.systemName)} • <strong>${state.uneditedRate}% unedited</strong> • <strong>${state.reviewSeconds}s</strong> review</span>`
           : canApprove
-          ? `<span class="draft-ready-msg">Every hour accounted (${state.editedIds.size} edited). Ready to approve.</span>`
-          : `<span class="draft-blocker-msg">Fill or confirm ${unresolved} hour(s) before approving.</span>`;
+          ? `<span class="draft-ready-msg">${state.rows.length} entry(s) (${formatDuration(totalDraftHrs)}) ready to approve.</span>`
+          : `<span class="draft-blocker-msg">Confirm ${unresolved} flagged entry(s) before approving.</span>`;
 
         $("v1-draft-mount").innerHTML = `
           <div class="draft-card">
             <div class="draft-header">
               <div>
                 <div class="draft-title">Today's Time Draft — ${esc(cfg.name)}</div>
-                <div class="draft-subtitle">Auto-matched from your check-ins • Review &amp; approve before syncing</div>
+                <div class="draft-subtitle">Auto-matched from your check-ins • Only logged entries require review</div>
               </div>
               ${pill}
             </div>
-            <div class="draft-table-wrap">
-              <table class="draft-table">
-                <thead>
-                  <tr>
-                    <th>Hour</th>
-                    <th>Your Check-in</th>
-                    <th>Matched Item</th>
-                    <th>${esc(cfg.tagHeader)}</th>
-                    <th>Progress Entry</th>
-                  </tr>
-                </thead>
-                <tbody>${rowsHtml}</tbody>
-              </table>
-            </div>
+            ${tableContent}
             <div class="draft-footer">
               ${footerText}
               <div class="draft-footer-actions">
-                ${state.approved ? `<button id="btn-v1-export" type="button" class="btn btn-secondary btn-sm">Export CSV</button>` : ""}
+                ${hasRows ? `<button id="btn-v1-export" type="button" class="btn btn-secondary btn-sm">Export CSV</button>` : ""}
                 <button id="btn-v1-approve" class="btn btn-approve" ${canApprove ? "" : "disabled"}>
                   ${state.approved ? "Approved &amp; Synced ✓" : `Approve &amp; Sync to ${esc(cfg.systemName)}`}
                 </button>
               </div>
             </div>
           </div>`;
+
+        const emptyBtn = $("btn-empty-checkin");
+        if (emptyBtn) emptyBtn.addEventListener("click", openFlow);
 
         function autoSizeTextarea(ta) {
           ta.style.height = "auto";
@@ -1071,25 +1419,40 @@
 
         document.querySelectorAll("textarea.draft-textarea").forEach((ta) => autoSizeTextarea(ta));
 
+        document.querySelectorAll("[data-delete-entry]").forEach((btn) => {
+          btn.addEventListener("click", () => deleteEntryByKey(btn.dataset.deleteEntry));
+        });
+
         document.querySelectorAll("[data-row-idx]").forEach((el) => {
           const ev = el.tagName === "SELECT" ? "change" : "input";
           el.addEventListener(ev, () => {
             const idx = Number(el.dataset.rowIdx);
             const row = state.rows[idx];
-            state.editedIds.add(row.hour);
+            state.editedIds.add(row.id);
+            const entry = getCurrentEntries().find((e) => e.key === row.id);
             if (el.dataset.field === "taskId") {
-              const t = cfg.tasks.find((x) => x.id === el.value);
+              const t = tasks.find((x) => x.id === el.value);
               row.taskId = t ? t.id : "";
               row.taskName = t ? t.name : "";
               row.tag = t ? t.tag : "";
-              row.status = t ? "matched" : "unaccounted";
+              row.status = t ? "matched" : "unsure";
               row.note = t ? null : "Select a task/matter before approving.";
+              if (entry) {
+                entry.matchedTaskId = row.taskId || null;
+                entry.matchedStatus = row.status;
+                entry.matchedNote = row.note;
+                saveState();
+              }
               renderAll();
             } else {
               row.progress = el.value;
+              if (entry) {
+                entry.progress = el.value;
+                saveState();
+              }
               autoSizeTextarea(el);
               const unresolvedNow = state.rows.filter((r) => !r.taskId || !r.progress.trim() || r.status === "unsure").length;
-              $("btn-v1-approve").disabled = unresolvedNow > 0;
+              $("btn-v1-approve").disabled = !state.rows.length || unresolvedNow > 0;
               el.classList.toggle("needs-attention", !el.value.trim());
             }
           });
@@ -1126,11 +1489,14 @@
         }
       }
 
-      // Focus Mode & Reminder
-      function formatPhrase(m) {
-        if (m === 60) return "past hour";
-        if (m === 120) return "past 2 hours";
-        return `past ${m} minutes`;
+      // Focus Mode & Gentle Reminder
+      function getReminderText() {
+        if (state.nudgeSetting === "0") return "Manual check-in preview: ready to log what you worked on?";
+        if (state.nudgeSetting === "eod") return "End-of-day wrap-up: want to log today's work before signing off?";
+        const mins = Number(state.nudgeSetting) || 60;
+        if (mins === 60) return "You haven't logged an update in the past hour. Want to add one?";
+        if (mins === 120) return "You haven't logged an update in the past 2 hours. Want to add one?";
+        return `You haven't logged an update in the past ${mins} minutes. Want to add one?`;
       }
 
       function dismissReminder() {
@@ -1152,7 +1518,7 @@
         dismissReminder();
         closeFlow();
         let sec = 30;
-        $("flow-reminder-text").textContent = `You haven't updated anything in the ${formatPhrase(state.nudgeMinutes)}. Would you like to update anything?`;
+        $("flow-reminder-text").textContent = getReminderText();
         $("flow-reminder-countdown").textContent = `${sec}s`;
         $("flow-reminder-bar").style.width = "100%";
         $("flow-reminder").classList.remove("hidden");
@@ -1175,10 +1541,11 @@
       function openFlow() {
         dismissReminder();
         state.flowOpen = true;
-        const firstUnaccounted = state.rows.find((r) => r.status === "unaccounted");
-        const nextHour = firstUnaccounted ? firstUnaccounted.hour : state.hours[state.hours.length - 1];
-        if (state.hours.includes(nextHour)) $("flow-hour-select").value = nextHour;
-        $("flow-status-text").textContent = "Quick Check-in";
+        // Suggest next unused hour slot
+        const usedStarts = new Set(getCurrentEntries().map((e) => e.start));
+        const nextUnused = DEFAULT_HOURS.find((h) => !usedStarts.has(h)) || DEFAULT_HOURS[0];
+        if (state.hours.includes(nextUnused)) $("flow-hour-select").value = nextUnused;
+        $("flow-status-text").textContent = "Quick Check-in (Type or Dictate)";
         $("flow-overlay").classList.remove("hidden");
         $("flow-dock").classList.add("hidden");
         setTimeout(() => $("flow-input").focus(), 20);
@@ -1199,17 +1566,20 @@
         }
         const btn = $("btn-flow-mic");
         if (btn) btn.classList.remove("recording");
+        const lbl = $("btn-flow-mic-label");
+        if (lbl) lbl.textContent = "Dictate";
         setWaveformActive(false);
       }
 
       function toggleMic() {
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRec) {
-          $("flow-status-text").textContent = "Browser speech recognition unavailable — type or use a test check-in";
+          $("flow-status-text").textContent = "Browser dictation unavailable — type directly";
           return;
         }
         if (activeRecognition) {
           stopMic();
+          $("flow-status-text").textContent = "Dictation stopped — edit or press Enter";
           return;
         }
         cancelTestRun();
@@ -1219,8 +1589,9 @@
         rec.continuous = false;
         activeRecognition = rec;
         $("btn-flow-mic").classList.add("recording");
+        $("btn-flow-mic-label").textContent = "Listening…";
         setWaveformActive(true);
-        $("flow-status-text").textContent = "Listening…";
+        $("flow-status-text").textContent = "Listening… speak naturally";
 
         rec.onresult = (event) => {
           const transcript = Array.from(event.results)
@@ -1248,23 +1619,18 @@
         const input = $("flow-input");
         input.value = "";
         input.dispatchEvent(new Event("input"));
-        setWaveformActive(true);
 
-        // Stream text into the check-in bar so the live voice waveform & time-matching preview are visible
         const chars = Array.from(text);
-        const stepMs = Math.max(10, Math.min(20, Math.round(900 / Math.max(1, chars.length))));
+        const stepMs = Math.max(8, Math.min(18, Math.round(750 / Math.max(1, chars.length))));
         chars.forEach((ch, idx) => {
           const t = setTimeout(() => {
             input.value += ch;
             input.dispatchEvent(new Event("input"));
-          }, 120 + idx * stepMs);
+          }, 90 + idx * stepMs);
           state.testRunTimers.push(t);
         });
 
-        const totalTypeMs = 120 + chars.length * stepMs;
-        const stopWaveTimer = setTimeout(() => setWaveformActive(false), totalTypeMs + 150);
-        state.testRunTimers.push(stopWaveTimer);
-
+        const totalTypeMs = 90 + chars.length * stepMs;
         const submitTimer = setTimeout(() => {
           const form = $("flow-form");
           if (typeof form.requestSubmit === "function") {
@@ -1272,7 +1638,7 @@
           } else {
             form.dispatchEvent(new Event("submit", { cancelable: true }));
           }
-        }, totalTypeMs + 550);
+        }, totalTypeMs + 350);
         state.testRunTimers.push(submitTimer);
       }
 
@@ -1288,28 +1654,77 @@
       document.querySelectorAll(".vertical-btn").forEach((b) => {
         b.addEventListener("click", () => loadVertical(b.dataset.vertical));
       });
+
       $("btn-focus-mode").addEventListener("click", () => {
         state.focusMode = !state.focusMode;
+        saveState();
         syncFocusUI();
       });
+
       $("v1-focus-checkbox").addEventListener("change", (e) => {
         state.focusMode = e.target.checked;
+        saveState();
         syncFocusUI();
       });
+
       $("v1-nudge-mins").addEventListener("change", (e) => {
-        state.nudgeMinutes = Number(e.target.value) || 60;
+        state.nudgeSetting = e.target.value;
+        saveState();
       });
+
       $("v1-hotkey").addEventListener("change", (e) => {
         state.hotkey = e.target.value;
         $("flow-hotkey-label").textContent = state.hotkey;
+        saveState();
+        renderAll();
       });
+
+      $("v1-llm-provider").addEventListener("change", (e) => {
+        state.llmProvider = e.target.value;
+        saveState();
+        syncAIModeUI();
+      });
+
+      $("v1-llm-key").addEventListener("input", (e) => {
+        state.llmKey = e.target.value;
+        saveState();
+        syncAIModeUI();
+      });
+
+      $("v1-task-search").addEventListener("input", (e) => {
+        state.taskSearch = e.target.value;
+        renderAll();
+      });
+
+      $("v1-add-task-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const id = $("new-task-id").value.trim().toUpperCase();
+        const name = $("new-task-name").value.trim();
+        const tag = $("new-task-tag").value;
+        if (!id || !name) return;
+        const tasks = getCurrentTasks().filter((t) => t.id.toUpperCase() !== id);
+        const keywords = name.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+        tasks.push({ id, name, tag, keywords });
+        state.tasksByVertical[state.vertical] = tasks;
+        $("new-task-id").value = "";
+        $("new-task-name").value = "";
+        saveState();
+        if (!state.approved) rebuildRows();
+        renderAll();
+      });
+
       $("btn-demo-reminder").addEventListener("click", showReminder);
       $("btn-reminder-close").addEventListener("click", dismissReminder);
       $("btn-reminder-update").addEventListener("click", openFlow);
       $("btn-flow-trigger").addEventListener("click", openFlow);
       $("btn-flow-close").addEventListener("click", closeFlow);
       $("btn-flow-mic").addEventListener("click", toggleMic);
-      $("btn-reset").addEventListener("click", () => loadVertical(state.vertical));
+      $("btn-reset").addEventListener("click", () => {
+        setCurrentEntries([]);
+        saveState();
+        rebuildRows();
+        renderAll();
+      });
 
       $("flow-input").addEventListener("input", () => {
         const segs = parseCheckInSegments($("flow-input").value);
@@ -1318,36 +1733,71 @@
           const t = timed[0].time;
           ensureHourSlot(t.start);
           $("flow-hour-select").value = t.start;
-          $("flow-status-text").textContent = `Quick Check-in — Matched: ${t.start}–${t.end} (${formatDuration(t.duration)})`;
+          $("flow-status-text").textContent = `Matched time: ${t.start}–${t.end} (${formatDuration(t.duration)})`;
         } else if (timed.length > 1) {
           ensureHourSlot(timed[0].time.start);
           $("flow-hour-select").value = timed[0].time.start;
           const summary = timed.map((s) => `${s.time.start}–${s.time.end} (${formatDuration(s.time.duration)})`).join(", ");
-          $("flow-status-text").textContent = `Quick Check-in — Matched ${timed.length} entries: ${summary}`;
+          $("flow-status-text").textContent = `Matched ${timed.length} entries: ${summary}`;
         } else {
-          $("flow-status-text").textContent = "Quick Check-in";
+          $("flow-status-text").textContent = "Quick Check-in (Type or Dictate)";
         }
       });
 
-      $("flow-form").addEventListener("submit", (e) => {
+      $("flow-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         const txt = $("flow-input").value.trim();
         if (!txt) return;
-        const segs = parseCheckInSegments(txt);
         const fallbackHr = $("flow-hour-select").value;
+        const submitBtn = $("btn-flow-submit");
         const added = new Set();
-        for (const seg of segs) {
-          if (seg.time) {
-            ensureHourSlot(seg.time.start);
-            upsertEntry(seg.time.start, seg.time.end, seg.time.duration, seg.text);
-            added.add(`${seg.time.start}-${seg.time.end}`);
-          } else {
-            const sm = hhmmToMins(fallbackHr);
-            const end = minsToHHMM(sm + 60);
-            upsertEntry(fallbackHr, end, 1, seg.text);
-            added.add(`${fallbackHr}-${end}`);
+
+        const useLiveLLM = state.llmProvider !== "local" && state.llmKey.trim().length > 8;
+        if (useLiveLLM) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Matching…";
+          $("flow-status-text").textContent = `Matching with ${state.llmProvider.toUpperCase()}…`;
+          try {
+            const llmEntries = await matchCheckInWithLLM(txt, fallbackHr);
+            for (const item of llmEntries) {
+              const start = /^\d{2}:\d{2}$/.test(item.start || "") ? item.start : fallbackHr;
+              const dur = Number(item.duration) > 0 ? Number(item.duration) : 1;
+              const end = /^\d{2}:\d{2}$/.test(item.end || "")
+                ? item.end
+                : minsToHHMM(hhmmToMins(start) + Math.round(dur * 60));
+              ensureHourSlot(start);
+              const key = upsertEntry({
+                start,
+                end,
+                duration: dur,
+                text: txt,
+                matchedTaskId: item.taskId || null,
+                matchedStatus: item.taskId ? "matched" : "unsure",
+                matchedNote: item.note || null,
+                progress: item.progress || txt
+              });
+              added.add(key);
+            }
+          } catch (err) {
+            console.warn("LLM matching failed, falling back to local matcher:", err);
+          } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Log & Match ↵";
           }
         }
+
+        if (added.size === 0) {
+          const segs = parseCheckInSegments(txt);
+          for (const seg of segs) {
+            const start = seg.time ? seg.time.start : fallbackHr;
+            const end = seg.time ? seg.time.end : minsToHHMM(hhmmToMins(fallbackHr) + 60);
+            const duration = seg.time ? seg.time.duration : 1;
+            ensureHourSlot(start);
+            const key = upsertEntry({ start, end, duration, text: seg.text });
+            added.add(key);
+          }
+        }
+
         state.lastAddedKeys = added;
         $("flow-input").value = "";
         closeFlow();
@@ -1367,6 +1817,7 @@
           }, 250);
         }
       });
+
       window.addEventListener("keyup", (e) => {
         if ((e.key === state.hotkey || e.code === state.hotkey) && state.holdTimer) {
           clearTimeout(state.holdTimer);
@@ -1374,8 +1825,16 @@
         }
       });
 
-      loadVertical("engineering");
+      // Boot
+      hydrateState();
+      $("v1-nudge-mins").value = state.nudgeSetting;
+      $("v1-hotkey").value = state.hotkey;
+      $("flow-hotkey-label").textContent = state.hotkey;
+      syncAIModeUI();
       syncFocusUI();
+      syncHourSelectOptions();
+      rebuildRows();
+      renderAll();
     })();
   </script>
 </body>
