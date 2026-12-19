@@ -355,7 +355,7 @@ async def list_asana_tasks(request: Request):
                     "assignee": "me",
                     "workspace": ws_gid,
                     "completed_since": "now",
-                    "limit": 50,
+                    "limit": 100,
                     "opt_fields": fields,
                 },
             )
