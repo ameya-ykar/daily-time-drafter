@@ -1114,13 +1114,18 @@
   }
 
   function refreshNotionStatusBanner() {
-    if (state.settings.notionToken || state.settings.hasEnvNotionToken) {
+    if (state.asana.authenticated && state.asana.user) {
+      updateNotionBanner(
+        `Connected to Asana as ${state.asana.user.name} — approved drafts will post live to Asana ✓`,
+        "ok"
+      );
+    } else if (state.settings.notionToken || state.settings.hasEnvNotionToken) {
       updateNotionBanner("Live Notion sync: Connected — approved drafts will post live to Notion ✓", "ok");
     } else {
       const el = $("notion-sync-banner");
       if (el) {
         el.innerHTML =
-          'Live Notion sync: <strong>Not connected</strong> — add a Notion token in <em>Mode / Settings</em> to push approved entries live.';
+          'Demo Mode active. Click <strong>Connect Asana</strong> in the top header to load your real tasks and post approved entries live.';
         el.style.color = "#667085";
       }
     }

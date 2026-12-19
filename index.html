@@ -38,24 +38,6 @@
         >
           Connect Asana
         </button>
-        <a
-          href="wispr-v1.html"
-          class="btn btn-secondary btn-sm"
-          style="text-decoration:none;"
-          title="Open standalone Zero-Scraping Wispr Flow V1 prototype"
-        >
-          Wispr V1 (Zero-Scraping)
-        </a>
-        <a
-          href="https://app.notion.com/p/439ada8658e6816cae0ff7d56a3da4c3?pvs=204"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="btn btn-secondary btn-sm"
-          style="text-decoration:none;"
-          title="Open the mock Asana workspace created in your Notion"
-        >
-          Open Mock Asana (Notion) ↗
-        </a>
         <button id="btn-focus-mode" class="btn btn-secondary btn-sm" title="Pause all hourly check-in reminders while in deep work">
           Focus Mode: OFF
         </button>
@@ -198,18 +180,14 @@
         <!-- Asana Log Tab -->
         <div id="right-tab-asana" class="panel-body hidden">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
-            <div class="section-label" style="margin-bottom:0;">Connected Asana Workspace (Mock)</div>
-            <a
-              href="https://app.notion.com/p/439ada8658e6816cae0ff7d56a3da4c3?pvs=204"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="link-btn"
-            >
-              Open in Notion ↗
-            </a>
+            <div class="section-label" style="margin-bottom:0;">Asana Workspace</div>
+            <div style="display:flex; gap:10px;">
+              <a href="/privacy.html" class="link-btn">Privacy</a>
+              <a href="/support.html" class="link-btn">Support</a>
+            </div>
           </div>
           <div id="notion-sync-banner" class="helper-text" style="margin-bottom:10px;">
-            Live Notion sync: <strong>Not connected</strong> — add a Notion token in <em>Mode / Settings</em> to push approved entries live.
+            Connect your Asana account in the top header to load your real tasks and post approved entries live.
           </div>
           <div class="asana-summary" id="asana-summary">
             <div class="metric-card">

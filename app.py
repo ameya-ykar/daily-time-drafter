@@ -222,6 +222,9 @@ async def asana_login(request: Request):
         "response_type": "code",
         "state": state,
     }
+    oauth_scopes = os.environ.get("ASANA_OAUTH_SCOPES", "").strip()
+    if oauth_scopes:
+        params["scope"] = oauth_scopes
     resp = RedirectResponse(url=f"{ASANA_AUTH_URL}?{urlencode(params)}", status_code=302)
     signed_state = serializer().dumps({"state": state})
     resp.set_cookie(

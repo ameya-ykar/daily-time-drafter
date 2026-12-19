@@ -25,14 +25,15 @@ window.DailyTimeDrafterAgent = (function () {
       }
     }
 
-    // 2. Detect shorthand/messy matches across ALL tasks (so multi-task check-ins are caught!)
+    // 2. Detect shorthand/messy matches across demo tasks (only when those IDs exist in current task list)
+    const taskIds = new Set(tasks.map((t) => t.id));
     const matchedIds = new Set();
 
-    if (/\b(oauth|tok|token|refresh|session)\b/.test(lower)) matchedIds.add("AS-101");
-    if (/\b(sso|redirect|error state|banner|login ui)\b/.test(lower)) matchedIds.add("AS-102");
-    if (/\b(billing|invoice|legacy tbl|tbl archive|dup invoice)\b/.test(lower)) matchedIds.add("AS-204");
-    if (/\b(rate limiter|benchmark|redis|k6|burst|p99)\b/.test(lower)) matchedIds.add("AS-305");
-    if (/\b(onboarding|runbook|runbk|docs|readme|documentation)\b/.test(lower)) matchedIds.add("AS-410");
+    if (taskIds.has("AS-101") && /\b(oauth|tok|token|refresh|session)\b/.test(lower)) matchedIds.add("AS-101");
+    if (taskIds.has("AS-102") && /\b(sso|redirect|error state|banner|login ui)\b/.test(lower)) matchedIds.add("AS-102");
+    if (taskIds.has("AS-204") && /\b(billing|invoice|legacy tbl|tbl archive|dup invoice)\b/.test(lower)) matchedIds.add("AS-204");
+    if (taskIds.has("AS-305") && /\b(rate limiter|benchmark|redis|k6|burst|p99)\b/.test(lower)) matchedIds.add("AS-305");
+    if (taskIds.has("AS-410") && /\b(onboarding|runbook|runbk|docs|readme|documentation)\b/.test(lower)) matchedIds.add("AS-410");
 
     // Multi-task check-in (e.g. billing + readme tweak) -> flag Unsure (Rule 9)
     if (matchedIds.size > 1) {
@@ -82,17 +83,61 @@ window.DailyTimeDrafterAgent = (function () {
     if (slackContext && slackContext.length > 0) {
       const combinedSlack = slackContext.map((s) => s.text.toLowerCase()).join(" ");
       if (
+        taskIds.has("AS-204") &&
         (lower.includes("stripe") || lower.includes("tax") || lower.includes("staging")) &&
         (combinedSlack.includes("billing cleanup") || combinedSlack.includes("legacy invoices"))
       ) {
         const task = tasks.find((t) => t.id === "AS-204");
+        if (task) {
+          return {
+            status: "matched",
+            task,
+            candidates: [task],
+            contextUsed: "Disambiguated via Slack context (raw chat hidden)",
+            reason:
+              "Check-in had no task name; resolved to AS-204 using private Slack supporting context without displaying raw chat."
+          };
+        }
+      }
+    }
+
+    // 4. Dynamic token-overlap matcher for arbitrary live Asana task names & projects
+    const stopWords = new Set(["the", "and", "for", "with", "from", "into", "that", "this", "worked", "working", "fixed", "updated", "sync"]);
+    const checkInTokens = new Set(
+      (lower.match(/[a-z0-9]{3,}/g) || []).filter((w) => !stopWords.has(w))
+    );
+    if (checkInTokens.size > 0) {
+      const scored = tasks
+        .map((t) => {
+          const hay = `${t.name || ""} ${t.project || ""}`.toLowerCase();
+          const taskTokens = new Set((hay.match(/[a-z0-9]{3,}/g) || []).filter((w) => !stopWords.has(w)));
+          let overlap = 0;
+          for (const tok of checkInTokens) {
+            if (taskTokens.has(tok)) overlap += 1;
+          }
+          return { task: t, overlap };
+        })
+        .filter((s) => s.overlap > 0)
+        .sort((a, b) => b.overlap - a.overlap);
+
+      if (scored.length === 1 || (scored.length > 1 && scored[0].overlap > scored[1].overlap)) {
+        const best = scored[0].task;
         return {
           status: "matched",
-          task,
-          candidates: [task],
-          contextUsed: "Disambiguated via Slack context (raw chat hidden)",
-          reason:
-            "Check-in had no task name; resolved to AS-204 using private Slack supporting context without displaying raw chat."
+          task: best,
+          candidates: [best],
+          contextUsed: null,
+          reason: `Matched check-in keywords to live Asana task "${best.name}".`
+        };
+      }
+      if (scored.length > 1 && scored[0].overlap === scored[1].overlap) {
+        const tied = scored.filter((s) => s.overlap === scored[0].overlap).map((s) => s.task);
+        return {
+          status: "unsure",
+          task: null,
+          candidates: tied,
+          contextUsed: null,
+          reason: `Check-in matches multiple Asana tasks (${tied.map((t) => t.name).join(" / ")}). Please confirm which task gets this hour.`
         };
       }
     }
