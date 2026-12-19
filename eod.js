@@ -26,12 +26,84 @@
 
   const $ = (id) => document.getElementById(id);
 
-  function todayIso() {
+  function isoOffsetDays(daysDelta) {
     const d = new Date();
+    d.setDate(d.getDate() + daysDelta);
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, "0");
     const day = String(d.getDate()).padStart(2, "0");
     return `${y}-${m}-${day}`;
+  }
+
+  function todayIso() {
+    return isoOffsetDays(0);
+  }
+
+  function to24Hour(hourNum, meridiem) {
+    let h = Number(hourNum);
+    if (Number.isNaN(h)) return null;
+    if (meridiem) {
+      const m = meridiem.toLowerCase();
+      if (m === "pm" && h < 12) h += 12;
+      if (m === "am" && h === 12) h = 0;
+    } else if (h >= 1 && h <= 6) {
+      h += 12;
+    }
+    return h;
+  }
+
+  function parseNaturalCheckIn(rawText, fallbackDate, fallbackHour, fallbackDuration) {
+    const text = (rawText || "").trim();
+    let targetDate = fallbackDate;
+    let relativeDateUsed = null;
+
+    if (/\byesterday\b/i.test(text)) {
+      targetDate = isoOffsetDays(-1);
+      relativeDateUsed = "yesterday";
+    } else if (/\btoday\b/i.test(text)) {
+      targetDate = isoOffsetDays(0);
+      relativeDateUsed = "today";
+    }
+
+    let hour = fallbackHour;
+    let duration = Number(fallbackDuration) || 1;
+    let parsedRange = null;
+
+    // Match ranges like: "from 2 to 3 PM", "1 to 2:30pm", "11am - 1pm", "14:00 to 15:30"
+    const rangeRegex =
+      /\b(?:from\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:to|-|–|—)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i;
+    const m = text.match(rangeRegex);
+    if (m) {
+      const startRaw = Number(m[1]);
+      const startMin = Number(m[2] || 0);
+      let startMer = m[3] ? m[3].toLowerCase() : null;
+      const endRaw = Number(m[4]);
+      const endMin = Number(m[5] || 0);
+      const endMer = m[6] ? m[6].toLowerCase() : null;
+
+      // Inherit shared meridiem (e.g. "from 2 to 3 PM" -> both PM; "from 11 to 1 PM" -> 11 AM to 1 PM)
+      if (!startMer && endMer) {
+        if (endMer === "pm" && startRaw >= 8 && startRaw <= 11 && endRaw >= 1 && endRaw <= 6) {
+          startMer = "am";
+        } else {
+          startMer = endMer;
+        }
+      }
+
+      const startH = to24Hour(startRaw, startMer);
+      const endH = to24Hour(endRaw, endMer || startMer);
+      if (startH !== null && endH !== null) {
+        const startTotal = startH * 60 + startMin;
+        const endTotal = endH * 60 + endMin;
+        if (endTotal > startTotal && endTotal - startTotal <= 12 * 60) {
+          hour = `${String(startH).padStart(2, "0")}:${String(startMin).padStart(2, "0")}`;
+          duration = Number(((endTotal - startTotal) / 60).toFixed(2));
+          parsedRange = `${hour} (${duration}h)`;
+        }
+      }
+    }
+
+    return { date: targetDate, relativeDateUsed, hour, duration, parsedRange };
   }
 
   function storageKey(dateStr) {
@@ -80,17 +152,29 @@
       return { status: "unaccounted", task: null, uncertaintyNote: "No check-in entered." };
     }
 
-    // 1. Exact task name or ID match first
-    for (const t of state.tasks) {
-      if (lower.includes((t.name || "").toLowerCase()) || lower.includes(String(t.id).toLowerCase())) {
-        return { status: "matched", task: t, uncertaintyNote: null };
-      }
+    // 1. Exact task name or full Task ID match first (check ALL tasks so "Task 1 or Task 2" flags ambiguity!)
+    const exactMatches = state.tasks.filter((t) => {
+      const nameLower = (t.name || "").toLowerCase();
+      const idLower = String(t.id || "").toLowerCase();
+      return (nameLower && lower.includes(nameLower)) || (idLower.length >= 4 && lower.includes(idLower));
+    });
+    if (exactMatches.length === 1) {
+      return { status: "matched", task: exactMatches[0], uncertaintyNote: null };
+    }
+    if (exactMatches.length > 1) {
+      const names = exactMatches.map((t) => t.name).join(" / ");
+      return {
+        status: "unsure",
+        task: null,
+        uncertaintyNote: `Check-in mentions multiple tasks (${names}). Please select one.`,
+      };
     }
 
-    // 2. Token-overlap matching across task names & projects
+    // 2. Token-overlap matching across task names & projects (clean stopwords)
     const stopWords = new Set([
-      "the", "and", "for", "with", "from", "into", "that", "this",
-      "worked", "working", "fixed", "updated", "sync", "hour", "today",
+      "the", "and", "for", "with", "from", "into", "that", "this", "have", "had",
+      "on", "in", "to", "of", "at", "by", "up", "an", "as", "or", "is", "my", "we", "it",
+      "am", "pm", "yesterday", "today", "worked", "working", "fixed", "updated", "sync", "hour", "task",
     ]);
     const tokens = new Set((lower.match(/[a-z0-9]{2,}/g) || []).filter((w) => !stopWords.has(w)));
     if (tokens.size > 0) {
@@ -133,12 +217,20 @@
   function addCheckIn(hour, duration, text) {
     const clean = text.trim();
     if (!clean) return;
+
+    const parsed = parseNaturalCheckIn(clean, state.date, hour, duration);
+    if (parsed.date !== state.date) {
+      state.date = parsed.date;
+      if ($("eod-date")) $("eod-date").value = state.date;
+      loadRows();
+    }
+
     const match = matchTask(clean);
-    const existingIdx = state.rows.findIndex((r) => r.hour === hour);
+    const existingIdx = state.rows.findIndex((r) => r.hour === parsed.hour);
     const row = {
       id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      hour,
-      duration: Number(duration) || 1,
+      hour: parsed.hour,
+      duration: parsed.duration,
       rawText: clean,
       taskId: match.task ? match.task.id : "",
       progressNote: clean,
@@ -155,6 +247,11 @@
     }
 
     saveRows();
+    if (parsed.relativeDateUsed || parsed.parsedRange) {
+      const dateNote = parsed.relativeDateUsed ? ` for ${parsed.relativeDateUsed} (${state.date})` : "";
+      const timeNote = parsed.parsedRange ? ` at ${parsed.parsedRange}` : "";
+      showBanner(`Logged check-in${timeNote}${dateNote}.`, "ok");
+    }
     advanceNextHourSelect();
     render();
   }
@@ -549,8 +646,18 @@
     });
   }
 
-  loadRows();
-  initEvents();
-  advanceNextHourSelect();
-  loadSessionAndTasks();
+  window.__EOD_HELPERS__ = {
+    parseNaturalCheckIn,
+    matchTask,
+    setTasks: (tasks) => {
+      state.tasks = tasks;
+    },
+  };
+
+  if (typeof document !== "undefined" && $("btn-asana-connect")) {
+    loadRows();
+    initEvents();
+    advanceNextHourSelect();
+    loadSessionAndTasks();
+  }
 })();

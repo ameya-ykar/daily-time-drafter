@@ -536,7 +536,7 @@ async def draft_with_server_llm(request: Request):
     async with httpx.AsyncClient(timeout=30.0) as client:
         if provider == "gemini":
             key = os.environ["GEMINI_API_KEY"].strip()
-            model = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash").strip()
+            model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
             payload = {
                 "system_instruction": {"parts": [{"text": DRAFT_SYSTEM_PROMPT}]},
