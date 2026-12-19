@@ -27,7 +27,7 @@ ASANA_AUTH_URL = "https://app.asana.com/-/oauth_authorize"
 ASANA_TOKEN_URL = "https://app.asana.com/-/oauth_token"
 ASANA_API_BASE = "https://app.asana.com/api/1.0"
 DEFAULT_ASANA_OAUTH_SCOPES = (
-    "users:read workspaces:read tasks:read tasks:write stories:write time_tracking_entries:read"
+    "users:read workspaces:read projects:read tasks:read tasks:write stories:write time_tracking_entries:read custom_fields:read"
 )
 
 SESSION_COOKIE_NAME = "dtd_session"
@@ -338,18 +338,27 @@ async def list_asana_tasks(request: Request):
     for ws in workspaces[:3]:  # Guardrail: keep request fast even for users in many workspaces
         ws_gid = ws.get("gid")
         ws_name = ws.get("name") or "Workspace"
-        t_status, t_data, session = await asana_request(
-            session,
-            "GET",
-            "/tasks",
-            params={
-                "assignee": "me",
-                "workspace": ws_gid,
-                "completed_since": "now",
-                "limit": 50,
-                "opt_fields": "gid,name,notes,projects.name,custom_fields.name,custom_fields.display_value",
-            },
-        )
+        opt_field_sets = [
+            "gid,name,notes,projects.name,custom_fields.name,custom_fields.display_value",
+            "gid,name,notes,projects.name",
+            "gid,name,notes",
+        ]
+        t_status, t_data = 0, {}
+        for fields in opt_field_sets:
+            t_status, t_data, session = await asana_request(
+                session,
+                "GET",
+                "/tasks",
+                params={
+                    "assignee": "me",
+                    "workspace": ws_gid,
+                    "completed_since": "now",
+                    "limit": 50,
+                    "opt_fields": fields,
+                },
+            )
+            if t_status == 200 or t_status != 403:
+                break
         if t_status != 200:
             continue
         for t in t_data.get("data") or []:
