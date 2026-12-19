@@ -391,6 +391,59 @@
       border-radius: 5px;
       color: var(--text);
     }
+
+    /* Always-available floating bottom capsule (zero IT install needed) */
+    .floating-dock {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .floating-capsule {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(16, 24, 40, 0.92);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      padding: 9px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(16, 24, 40, 0.25);
+      backdrop-filter: blur(10px);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .floating-capsule:hover {
+      transform: translateY(-2px);
+      background: rgba(16, 24, 40, 0.98);
+    }
+
+    .capsule-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+    }
+
+    .capsule-hint {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #cbd5e1;
+      border-left: 1px solid rgba(255, 255, 255, 0.18);
+      padding-left: 10px;
+    }
   </style>
 </head>
 <body>
@@ -531,11 +584,20 @@
     </div>
   </main>
 
+  <!-- Always-Available Floating Bottom Capsule -->
+  <div id="floating-dock" class="floating-dock hidden">
+    <button id="btn-floating-capsule" type="button" class="floating-capsule" title="Click or hold CapsLock to log a quick check-in">
+      <span class="capsule-dot" aria-hidden="true"></span>
+      <span id="capsule-btn-label">Quick Check-In</span>
+      <span class="capsule-hint">Hold CapsLock</span>
+    </button>
+  </div>
+
   <!-- CapsLock Quick Check-in Overlay -->
   <div id="capsule-modal" class="capsule-backdrop hidden" role="dialog" aria-modal="true" aria-label="Quick Check-In">
     <div class="capsule-card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <strong>Quick Check-In</strong>
+        <strong id="capsule-modal-title">Quick Check-In</strong>
         <button id="btn-close-capsule" class="btn btn-ghost" type="button">Esc</button>
       </div>
       <form id="capsule-form" style="display:flex; gap:8px;">

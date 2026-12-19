@@ -172,6 +172,12 @@
     const active = state.authenticated || state.previewMode;
     $("connect-view").classList.toggle("hidden", active);
     $("eod-workspace").classList.toggle("hidden", !active);
+    $("floating-dock").classList.toggle("hidden", !active);
+
+    const nextHour = $("checkin-hour") ? $("checkin-hour").value : "09:00";
+    if ($("capsule-btn-label")) {
+      $("capsule-btn-label").textContent = `Check-In (${nextHour})`;
+    }
 
     const connectBtn = $("btn-asana-connect");
     if (state.authenticated && state.user) {
@@ -463,9 +469,13 @@
     }
   }
 
-  // ---- CapsLock Quick Check-in Shortcut (inside browser tab) ----
+  // ---- CapsLock Quick Check-in Shortcut & Floating Capsule ----
   function openCapsule() {
     if (!state.authenticated && !state.previewMode) return;
+    const hour = $("checkin-hour") ? $("checkin-hour").value : "09:00";
+    if ($("capsule-modal-title")) {
+      $("capsule-modal-title").textContent = `Quick Check-In — ${hour} slot`;
+    }
     $("capsule-modal").classList.remove("hidden");
     $("capsule-input").focus();
   }
@@ -506,6 +516,7 @@
       render();
     });
 
+    $("btn-floating-capsule").addEventListener("click", openCapsule);
     $("btn-close-capsule").addEventListener("click", closeCapsule);
     $("capsule-form").addEventListener("submit", (e) => {
       e.preventDefault();
