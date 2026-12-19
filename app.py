@@ -579,7 +579,7 @@ async def draft_with_server_llm(request: Request):
 
 @app.get("/")
 async def root():
-    return FileResponse(BASE_DIR / "index.html")
+    return FileResponse(BASE_DIR / "index.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/{filename:path}")
@@ -587,5 +587,6 @@ async def serve_public_file(filename: str):
     if filename in PUBLIC_FILES:
         file_path = BASE_DIR / filename
         if file_path.is_file():
-            return FileResponse(file_path)
+            headers = {"Cache-Control": "no-store"} if filename.endswith((".html", ".js", ".css")) else None
+            return FileResponse(file_path, headers=headers)
     raise HTTPException(status_code=404, detail="Not found")

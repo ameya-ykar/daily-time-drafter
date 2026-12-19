@@ -683,6 +683,20 @@
           </button>
         </div>
       </section>
+
+      <!-- Posted to Asana Log (so approved entries stay visible with direct Asana links) -->
+      <section id="posted-section" class="card hidden">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Posted to Asana (<span id="posted-date-label"></span>)</h2>
+            <p class="card-sub">
+              Click any task to open it in Asana. On Free/Starter plans, time &amp; notes post as a task comment; on Advanced/Enterprise, they also log to Actual Time.
+            </p>
+          </div>
+          <span class="badge badge-ok" id="posted-total-badge">0h posted</span>
+        </div>
+        <div id="posted-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </section>
     </div>
   </main>
 
@@ -744,6 +758,6 @@
     </div>
   </div>
 
-  <script src="eod.js?v=1"></script>
+  <script src="eod.js?v=2"></script>
 </body>
 </html>

@@ -21,6 +21,7 @@
     tasks: [],
     date: todayIso(),
     rows: [], // { id, hour, duration, rawText, taskId, progressNote, status, uncertaintyNote, rdStatus }
+    posted: [], // { hour, duration, taskId, taskName, progressNote, mode, postedAt }
     holdTimer: null,
   };
 
@@ -110,6 +111,10 @@
     return `dtd_eod_rows_${dateStr}`;
   }
 
+  function postedStorageKey(dateStr) {
+    return `dtd_eod_posted_${dateStr}`;
+  }
+
   function escapeHtml(str) {
     return String(str ?? "")
       .replace(/&/g, "&amp;")
@@ -131,6 +136,7 @@
   function saveRows() {
     try {
       localStorage.setItem(storageKey(state.date), JSON.stringify(state.rows));
+      localStorage.setItem(postedStorageKey(state.date), JSON.stringify(state.posted));
     } catch {
       // Ignore storage quota errors
     }
@@ -140,8 +146,11 @@
     try {
       const raw = localStorage.getItem(storageKey(state.date));
       state.rows = raw ? JSON.parse(raw) : [];
+      const rawPosted = localStorage.getItem(postedStorageKey(state.date));
+      state.posted = rawPosted ? JSON.parse(rawPosted) : [];
     } catch {
       state.rows = [];
+      state.posted = [];
     }
   }
 
@@ -356,6 +365,39 @@
     }
 
     updateFooterState();
+    renderPostedLog();
+  }
+
+  function renderPostedLog() {
+    const sec = $("posted-section");
+    if (!sec) return;
+    if (!state.posted || state.posted.length === 0) {
+      sec.classList.add("hidden");
+      return;
+    }
+    sec.classList.remove("hidden");
+    const total = state.posted.reduce((s, p) => s + (Number(p.duration) || 0), 0);
+    if ($("posted-date-label")) $("posted-date-label").textContent = state.date;
+    if ($("posted-total-badge")) $("posted-total-badge").textContent = `${Number(total.toFixed(2))}h posted`;
+    $("posted-list").innerHTML = state.posted
+      .map((p) => {
+        const modeLabel = p.mode === "comment_fallback" ? "Task comment" : "Time entry + comment";
+        const asanaUrl = `https://app.asana.com/0/0/${encodeURIComponent(p.taskId)}`;
+        return `
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:10px 12px; border:1px solid #abefc6; background:#f6fef9; border-radius:9px;">
+            <div>
+              <div style="font-size:13px; font-weight:600;">
+                ${escapeHtml(p.hour)} · ${Number(p.duration)}h ·
+                <a href="${asanaUrl}" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8; text-decoration:none;">
+                  ${escapeHtml(p.taskName || p.taskId)} ↗
+                </a>
+              </div>
+              <div style="font-size:12.5px; color:#344054; margin-top:2px;">${escapeHtml(p.progressNote)}</div>
+            </div>
+            <span class="badge badge-ok">${escapeHtml(modeLabel)}</span>
+          </div>`;
+      })
+      .join("");
   }
 
   function updateFooterState() {
@@ -548,6 +590,20 @@
           fallbackCount > 0
             ? ` (${fallbackCount} posted as task comment on Free/Starter plan)`
             : " (native time entry + progress comment)";
+        const postedAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        for (const r of data.results || []) {
+          const orig = state.rows.find((row) => String(row.taskId) === String(r.taskId) && row.hour === r.hour) || {};
+          const taskObj = state.tasks.find((t) => String(t.id) === String(r.taskId));
+          state.posted.push({
+            hour: r.hour || orig.hour || "",
+            duration: orig.duration || (r.durationMinutes ? r.durationMinutes / 60 : 1),
+            taskId: r.taskId,
+            taskName: taskObj ? taskObj.name : r.taskId,
+            progressNote: orig.progressNote || "",
+            mode: r.mode,
+            postedAt,
+          });
+        }
         showBanner(`Approved & posted ${data.postedCount} entry(s) to Asana${modeNote} ✓`, "ok");
         state.rows = [];
         saveRows();
