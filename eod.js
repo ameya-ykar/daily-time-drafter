@@ -201,8 +201,8 @@
     if (state.rows.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="6" style="text-align:center; padding:28px; color:#667085;">
-            No check-ins logged for <strong>${escapeHtml(state.date)}</strong> yet. Add one above or hold <span class="kbd">CapsLock</span>.
+          <td colspan="6" style="text-align:center; padding:32px; color:#667085;">
+            No check-ins logged for <strong>${escapeHtml(state.date)}</strong> yet. Click the capsule in the bottom-right or hold <span class="kbd">CapsLock</span> to add one.
           </td>
         </tr>`;
     } else {
@@ -469,13 +469,14 @@
     }
   }
 
-  // ---- CapsLock Quick Check-in Shortcut & Floating Capsule ----
+  // ---- CapsLock Quick Check-in Shortcut & Bottom-Right Floating Capsule ----
   function openCapsule() {
     if (!state.authenticated && !state.previewMode) return;
     const hour = $("checkin-hour") ? $("checkin-hour").value : "09:00";
     if ($("capsule-modal-title")) {
       $("capsule-modal-title").textContent = `Quick Check-In — ${hour} slot`;
     }
+    $("floating-dock").classList.add("hidden");
     $("capsule-modal").classList.remove("hidden");
     $("capsule-input").focus();
   }
@@ -483,6 +484,9 @@
   function closeCapsule() {
     $("capsule-modal").classList.add("hidden");
     $("capsule-input").value = "";
+    if (state.authenticated || state.previewMode) {
+      $("floating-dock").classList.remove("hidden");
+    }
   }
 
   function initEvents() {
@@ -502,10 +506,13 @@
       render();
     });
 
-    $("checkin-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      addCheckIn($("checkin-hour").value, $("checkin-duration").value, $("checkin-text").value);
-      $("checkin-text").value = "";
+    $("checkin-hour").addEventListener("change", (e) => {
+      if ($("capsule-modal-title")) {
+        $("capsule-modal-title").textContent = `Quick Check-In — ${e.target.value} slot`;
+      }
+      if ($("capsule-btn-label")) {
+        $("capsule-btn-label").textContent = `Check-In (${e.target.value})`;
+      }
     });
 
     $("btn-ai-draft").addEventListener("click", handleAiDraft);
