@@ -26,6 +26,9 @@ BASE_DIR = Path(__file__).resolve().parent
 ASANA_AUTH_URL = "https://app.asana.com/-/oauth_authorize"
 ASANA_TOKEN_URL = "https://app.asana.com/-/oauth_token"
 ASANA_API_BASE = "https://app.asana.com/api/1.0"
+DEFAULT_ASANA_OAUTH_SCOPES = (
+    "users:read workspaces:read tasks:read tasks:write stories:write time_tracking_entries:read"
+)
 
 SESSION_COOKIE_NAME = "dtd_session"
 OAUTH_STATE_COOKIE = "dtd_oauth_state"
@@ -222,7 +225,7 @@ async def asana_login(request: Request):
         "response_type": "code",
         "state": state,
     }
-    oauth_scopes = os.environ.get("ASANA_OAUTH_SCOPES", "").strip()
+    oauth_scopes = os.environ.get("ASANA_OAUTH_SCOPES", DEFAULT_ASANA_OAUTH_SCOPES).strip()
     if oauth_scopes:
         params["scope"] = oauth_scopes
     resp = RedirectResponse(url=f"{ASANA_AUTH_URL}?{urlencode(params)}", status_code=302)

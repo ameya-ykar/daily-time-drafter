@@ -164,7 +164,7 @@ def test_oauth_login_sets_csrf_state_and_redirects_to_asana(client, monkeypatch)
     assert qs["client_id"] == ["client_123"]
     assert qs["redirect_uri"] == ["https://example.com/auth/asana/callback"]
     assert qs["response_type"] == ["code"]
-    assert "scope" not in qs
+    assert qs["scope"] == [backend.DEFAULT_ASANA_OAUTH_SCOPES]
     assert len(qs["state"][0]) >= 16
     assert backend.OAUTH_STATE_COOKIE in res.cookies
 
