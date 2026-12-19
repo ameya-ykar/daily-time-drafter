@@ -11,6 +11,12 @@
     auditTrail: [],
     activeRuleIndexes: [],
     checkResults: {}, // checkId -> { passed: boolean, statusText: string }
+    defaultMockTasks: (window.MOCK_KNOWLEDGE.asanaTasks || []).slice(),
+    asana: {
+      authenticated: false,
+      configured: false,
+      user: null
+    },
     settings: {
       provider: "offline",
       apiKey: "",
@@ -568,8 +574,50 @@
         renderAuditTrail();
         switchRightTab("asana");
 
-        // If Notion Live Sync is configured, push entries live to Notion!
-        if (state.settings.notionToken || state.settings.hasEnvNotionToken) {
+        // If Live Asana OAuth is connected, post approved entries straight to Asana!
+        if (state.asana.authenticated) {
+          updateNotionBanner(`Posting ${postedBatch.length} approved entries live to Asana…`, "pending");
+          try {
+            const res = await fetch("/api/asana/post-entries", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                approved: true,
+                entries: postedBatch
+              })
+            });
+            const data = await res.json();
+            if (res.ok && data.postedCount > 0) {
+              const fallbackCount = (data.results || []).filter((r) => r.mode === "comment_fallback").length;
+              const modeNote =
+                fallbackCount > 0
+                  ? ` (${fallbackCount} posted as task comment on Free/Starter plan)`
+                  : " (time entry + progress comment)";
+              updateNotionBanner(
+                `Posted ${data.postedCount} approved entries live to Asana at ${draft.postedAt}${modeNote} ✓`,
+                "ok"
+              );
+              state.auditTrail.push({
+                time: draft.postedAt,
+                prompt: `Live Asana sync (${draft.dayLabel})`,
+                status: `Posted ${data.postedCount} entries to Asana`,
+                rules: [
+                  { index: 5, label: "Posted to Asana only after explicit engineer approval." },
+                  { index: 8, label: "Preserved existing read-only R&D field on each ticket." }
+                ]
+              });
+              renderAuditTrail();
+            } else {
+              updateNotionBanner(
+                `Asana post failed: ${data.detail || (data.errors && data.errors[0]?.error) || "Check connection."}`,
+                "err"
+              );
+            }
+          } catch (err) {
+            updateNotionBanner(`Asana post error: ${err.message}`, "err");
+          }
+        } else if (state.settings.notionToken || state.settings.hasEnvNotionToken) {
+          // Legacy Notion Live Sync fallback
           updateNotionBanner(`Syncing ${postedBatch.length} approved entries live to Notion…`, "pending");
           try {
             const res = await fetch("/api/notion/post-entries", {
@@ -931,7 +979,9 @@
     });
 
     initFlowWidget();
+    initAsanaConnectButton();
     checkServerHealth();
+    checkAsanaSession();
 
     // Initial render
     renderKnowledge();
@@ -966,6 +1016,79 @@
         state.flow.reminderInterval = null;
       }
       $("flow-reminder").classList.add("hidden");
+    }
+  }
+
+  function initAsanaConnectButton() {
+    const btn = $("btn-asana-connect");
+    if (!btn) return;
+    btn.addEventListener("click", async () => {
+      if (state.asana.authenticated) {
+        await fetch("/auth/logout", { method: "POST" });
+        state.asana.authenticated = false;
+        state.asana.user = null;
+        window.MOCK_KNOWLEDGE.asanaTasks = state.defaultMockTasks.slice();
+        updateAsanaConnectUI();
+        renderKnowledge();
+        updateNotionBanner("Disconnected from Asana. Showing Demo Mode tasks.", "neutral");
+        return;
+      }
+      if (!state.asana.configured) {
+        alert(
+          "Asana OAuth isn't configured on this server yet.\n\nFollow LAUNCH_GUIDE.md to add ASANA_CLIENT_ID and ASANA_CLIENT_SECRET in Render (takes ~5 minutes)."
+        );
+        return;
+      }
+      window.location.href = "/auth/asana/login";
+    });
+  }
+
+  function updateAsanaConnectUI() {
+    const btn = $("btn-asana-connect");
+    if (!btn) return;
+    if (state.asana.authenticated && state.asana.user) {
+      const firstName = (state.asana.user.name || "Asana").split(" ")[0];
+      btn.textContent = `Asana: ${firstName} (Disconnect)`;
+      btn.classList.remove("btn-primary");
+      btn.classList.add("btn-secondary");
+    } else {
+      btn.textContent = "Connect Asana";
+      btn.classList.add("btn-primary");
+      btn.classList.remove("btn-secondary");
+    }
+  }
+
+  async function checkAsanaSession() {
+    try {
+      const res = await fetch("/api/me");
+      if (!res.ok) return;
+      const data = await res.json();
+      state.asana.configured = Boolean(data.asanaConfigured);
+      state.asana.authenticated = Boolean(data.authenticated);
+      state.asana.user = data.user || null;
+      updateAsanaConnectUI();
+
+      if (state.asana.authenticated) {
+        const taskRes = await fetch("/api/asana/tasks");
+        if (taskRes.ok) {
+          const taskData = await taskRes.json();
+          if (Array.isArray(taskData.tasks) && taskData.tasks.length > 0) {
+            window.MOCK_KNOWLEDGE.asanaTasks = taskData.tasks;
+            renderKnowledge();
+            updateNotionBanner(
+              `Connected to Asana as ${state.asana.user.name} — loaded ${taskData.tasks.length} assigned task(s).`,
+              "ok"
+            );
+          } else {
+            updateNotionBanner(
+              `Connected to Asana as ${state.asana.user.name} — no incomplete assigned tasks found.`,
+              "neutral"
+            );
+          }
+        }
+      }
+    } catch {
+      // Static file mode — Demo Mode continues seamlessly
     }
   }
 
