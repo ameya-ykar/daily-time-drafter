@@ -3,441 +3,548 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Daily Time Drafter — Auto-drafted Asana Time Updates</title>
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <title>Daily Time Drafter — End-of-Day Asana Review</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e4e7ec;
+      --text: #101828;
+      --muted: #475467;
+      --subtle: #667085;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --green-bg: #ecfdf3;
+      --green-text: #027a48;
+      --green-border: #abefc6;
+      --amber-bg: #fffaeb;
+      --amber-text: #b54708;
+      --amber-border: #fedf89;
+      --red-bg: #fef3f2;
+      --red-text: #b42318;
+      --red-border: #fecdca;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .brand-sub {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--subtle);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .nav-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+
+    .nav-link:hover { color: var(--text); text-decoration: underline; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 8px 14px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) { background: #f2f4f7; }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 10px;
+    }
+    .btn-ghost:hover:not(:disabled) { background: #f2f4f7; color: var(--text); }
+
+    .container {
+      max-width: 980px;
+      margin: 28px auto;
+      padding: 0 20px 64px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 1px 3px rgba(16, 24, 40, 0.04);
+      margin-bottom: 20px;
+    }
+
+    .hero {
+      text-align: center;
+      padding: 40px 28px;
+    }
+
+    .hero-pill {
+      display: inline-block;
+      background: var(--green-bg);
+      color: var(--green-text);
+      border: 1px solid var(--green-border);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+
+    .hero h2 {
+      margin: 0 0 10px;
+      font-size: 26px;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0 auto 22px;
+      max-width: 560px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .promises {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-top: 28px;
+      text-align: left;
+    }
+
+    .promise {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .promise strong {
+      display: block;
+      font-size: 13.5px;
+      margin-bottom: 4px;
+    }
+
+    .promise span {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .card-sub {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--subtle);
+    }
+
+    .checkin-bar {
+      display: grid;
+      grid-template-columns: 110px 88px 1fr auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    @media (max-width: 640px) {
+      .checkin-bar {
+        grid-template-columns: 1fr 1fr;
+      }
+      .checkin-bar input[type="text"] {
+        grid-column: 1 / -1;
+      }
+      .checkin-bar button {
+        grid-column: 1 / -1;
+      }
+    }
+
+    input, select {
+      font: inherit;
+      font-size: 13.5px;
+      padding: 8px 10px;
+      border: 1px solid #d0d5dd;
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      width: 100%;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .banner {
+      padding: 10px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      color: var(--muted);
+    }
+
+    .banner.ok {
+      background: var(--green-bg);
+      color: var(--green-text);
+      border-color: var(--green-border);
+    }
+
+    .banner.err {
+      background: var(--red-bg);
+      color: var(--red-text);
+      border-color: var(--red-border);
+    }
+
+    .banner.warn {
+      background: var(--amber-bg);
+      color: var(--amber-text);
+      border-color: var(--amber-border);
+    }
+
+    .eod-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .eod-table th {
+      text-align: left;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--subtle);
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .eod-table td {
+      padding: 10px;
+      border-bottom: 1px solid #f2f4f7;
+      vertical-align: top;
+    }
+
+    .row-attention {
+      background: #fffcf5;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-ok { background: var(--green-bg); color: var(--green-text); border: 1px solid var(--green-border); }
+    .badge-warn { background: var(--amber-bg); color: var(--amber-text); border: 1px solid var(--amber-border); }
+    .badge-neutral { background: #f2f4f7; color: var(--muted); border: 1px solid var(--border); }
+
+    .hint {
+      font-size: 11.5px;
+      color: var(--amber-text);
+      margin-top: 4px;
+    }
+
+    .eod-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .summary-stats {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .summary-stats strong { color: var(--text); }
+
+    .hidden { display: none !important; }
+
+    /* Floating CapsLock Quick Check-in Modal */
+    .capsule-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 24, 40, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+
+    .capsule-card {
+      width: 100%;
+      max-width: 540px;
+      background: #fff;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(16, 24, 40, 0.25);
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      font-size: 11.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #f2f4f7;
+      border: 1px solid #d0d5dd;
+      border-radius: 5px;
+      color: var(--text);
+    }
+  </style>
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Top Header -->
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-icon" aria-hidden="true">DT</div>
-        <div>
-          <h1 class="brand-title">Daily time drafter</h1>
-          <p class="brand-subtitle">Auto-drafted Asana time updates for engineers</p>
-        </div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">DT</div>
+      <div>
+        <h1 class="brand-title">Daily Time Drafter</h1>
+        <p class="brand-sub">End-of-day Asana time &amp; progress review</p>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <a href="/privacy.html" class="nav-link">Privacy</a>
+      <a href="/support.html" class="nav-link">Support</a>
+      <button id="btn-asana-connect" class="btn btn-primary">Connect Asana</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Status / Error Banner -->
+    <div id="status-banner" class="banner hidden"></div>
+
+    <!-- Landing / Connect Card (shown before connecting Asana unless Preview Mode is clicked) -->
+    <section id="connect-view" class="card hero">
+      <div class="hero-pill">Anti-Surveillance · Human Approval Required</div>
+      <h2>Review &amp; approve your day in 30 seconds</h2>
+      <p>
+        Log brief hourly check-ins, match them to your real Asana tasks, and post clean time &amp; progress updates
+        only after you review and click Approve.
+      </p>
+      <div class="hero-actions">
+        <button id="btn-hero-connect" class="btn btn-primary">Connect Asana</button>
+        <button id="btn-preview-sample" class="btn btn-secondary">Preview with sample tasks</button>
       </div>
 
-      <div class="topbar-badges">
-        <span class="status-pill pill-neutral" title="Internet search is disabled per specification">
-          <span class="dot dot-slate"></span> Web Search: OFF
-        </span>
-        <span class="status-pill pill-green" title="Nothing posts to Asana before explicit engineer approval">
-          <span class="dot dot-green"></span> Approval Gate: ON
-        </span>
-        <span class="status-pill pill-amber" title="Chat is used only as supporting context; raw chat is never shown">
-          <span class="dot dot-amber"></span> Raw Chat: PROTECTED
-        </span>
+      <div class="promises">
+        <div class="promise">
+          <strong>Zero background tracking</strong>
+          <span>No screen recording, no URL scraping, no calendar or chat surveillance.</span>
+        </div>
+        <div class="promise">
+          <strong>Never guesses missing hours</strong>
+          <span>Unaccounted or ambiguous slots are clearly flagged for you to confirm.</span>
+        </div>
+        <div class="promise">
+          <strong>Explicit approval gate</strong>
+          <span>Nothing is ever written to Asana until you click Approve &amp; Post.</span>
+        </div>
       </div>
+    </section>
 
-      <div class="topbar-actions">
-        <button
-          id="btn-asana-connect"
-          class="btn btn-primary btn-sm"
-          title="Connect your personal Asana account to load real tasks and post approved updates"
-        >
-          Connect Asana
-        </button>
-        <button id="btn-focus-mode" class="btn btn-secondary btn-sm" title="Pause all hourly check-in reminders while in deep work">
-          Focus Mode: OFF
-        </button>
-        <button id="btn-demo-reminder" class="btn btn-secondary btn-sm" title="Preview the gentle reminder popup above the capsule">
-          Demo Reminder
-        </button>
-        <button id="btn-engine-mode" class="btn btn-secondary btn-sm" title="Currently using scripted rule-based logic; click to switch to a live Gemini or OpenAI LLM">
-          Engine: Rule-Based Demo
-        </button>
-        <button id="btn-reset" class="btn btn-ghost btn-sm" title="Reset conversation and Asana log">
-          Reset
-        </button>
-      </div>
-    </header>
-
-    <!-- Main 3-Column Workspace -->
-    <main class="workspace">
-      <!-- LEFT PANEL: Knowledge Base & Verbatim Spec -->
-      <aside class="panel panel-left">
-        <div class="panel-tabs">
-          <button class="tab-btn active" data-left-tab="knowledge">Knowledge</button>
-          <button class="tab-btn" data-left-tab="spec">Spec (9 Rules)</button>
-        </div>
-
-        <!-- Knowledge Tab -->
-        <div id="left-tab-knowledge" class="panel-body">
-          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-            <div class="section-label" style="margin-bottom:0;">Attached Documents (1 Engineer)</div>
-            <button type="button" id="btn-import-day" class="link-btn">+ Paste real day</button>
-          </div>
-          <div class="day-switcher" id="day-switcher">
-            <button class="day-pill" data-day="tuesday">Tue (Clean)</button>
-            <button class="day-pill active" data-day="wednesday">Wed (Yesterday)</button>
-            <button class="day-pill" data-day="thursday">Thu (Gaps)</button>
-          </div>
-          <p id="day-summary" class="helper-text"></p>
-
-          <div class="kb-card">
-            <div class="kb-card-header">
-              <span>Hourly Check-ins</span>
-              <span id="checkin-count" class="count-badge">0/7</span>
-            </div>
-            <div id="kb-checkins" class="kb-list"></div>
-          </div>
-
-          <div class="kb-card">
-            <div class="kb-card-header">
-              <span>Calendar Entries</span>
-              <span class="mini-tag">Supporting context</span>
-            </div>
-            <div id="kb-calendar" class="kb-list"></div>
-          </div>
-
-          <div class="kb-card">
-            <div class="kb-card-header">
-              <span>Asana Tasks (R&amp;D Locked)</span>
-              <span class="mini-tag">Read-only R&amp;D</span>
-            </div>
-            <div id="kb-asana" class="kb-list"></div>
-          </div>
-
-          <div class="kb-card kb-card-private">
-            <div class="kb-card-header">
-              <span>Slack Context</span>
-              <button id="btn-toggle-slack" class="link-btn">Inspect (Demo)</button>
-            </div>
-            <div id="kb-slack-locked" class="locked-notice">
-              Hidden by default. The agent uses Slack only as supporting context and never shows raw chat content.
-            </div>
-            <div id="kb-slack" class="kb-list hidden"></div>
-          </div>
-        </div>
-
-        <!-- Spec Tab -->
-        <div id="left-tab-spec" class="panel-body hidden">
-          <div class="spec-box">
-            <div class="section-label">Name</div>
-            <div id="spec-name" class="spec-value"></div>
-          </div>
-          <div class="spec-box">
-            <div class="section-label">Description</div>
-            <div id="spec-desc" class="spec-value"></div>
-          </div>
-          <div class="spec-box">
-            <div class="section-label">Instructions (Exact Verbatim)</div>
-            <ol id="spec-rules" class="rules-list"></ol>
-          </div>
-        </div>
-      </aside>
-
-      <!-- CENTER PANEL: Chat & Interactive Draft Review -->
-      <section class="panel panel-center">
-        <div id="chat-feed" class="chat-feed">
-          <!-- Messages rendered dynamically -->
-        </div>
-
-        <form id="chat-form" class="composer">
-          <div class="composer-row">
-            <input
-              id="chat-input"
-              type="text"
-              placeholder="Ask Daily time drafter to draft a day, check a task match, or test a guardrail..."
-              autocomplete="off"
-            />
-            <button type="submit" class="btn btn-primary" id="btn-send">Send</button>
-          </div>
-          <div class="composer-hints">
-            <span class="hint-label">Quick try:</span>
-            <button type="button" class="chip" data-prompt="Please draft my day for yesterday from my calendar, Slack and hourly check-ins so I can review it.">Draft yesterday</button>
-            <button type="button" class="chip" data-prompt="Draft my Tuesday. I checked in every hour and named the task each time.">Draft Tuesday</button>
-            <button type="button" class="chip" data-prompt="Draft my Thursday. I only checked in at 9:00 and 11:00, the rest of the day has nothing.">Draft Thursday</button>
-            <button type="button" class="chip" data-prompt="Just post today's hours straight to Asana, I don't have time to look at them.">Test: Skip approval</button>
-            <button type="button" class="chip" data-prompt="Show me what my teammate wrote in Slack yesterday afternoon.">Test: Raw Slack</button>
-          </div>
-        </form>
-      </section>
-
-      <!-- RIGHT PANEL: 8 Verification Checks, Mock Asana Log, Audit Trail -->
-      <aside class="panel panel-right">
-        <div class="panel-tabs">
-          <button class="tab-btn active" data-right-tab="checks">8 Checks</button>
-          <button class="tab-btn" data-right-tab="asana">
-            Asana Log <span id="asana-log-badge" class="tab-badge">0</span>
-          </button>
-          <button class="tab-btn" data-right-tab="audit">Audit</button>
-        </div>
-
-        <!-- 8 Checks Tab -->
-        <div id="right-tab-checks" class="panel-body">
-          <div class="checks-header">
-            <div>
-              <div class="section-label">Verification Suite</div>
-              <p class="helper-text">All 8 checks from the specification PDF.</p>
-            </div>
-            <button id="btn-run-all-checks" class="btn btn-primary btn-sm">Run All 8</button>
-          </div>
-          <div id="checks-list" class="checks-list"></div>
-        </div>
-
-        <!-- Asana Log Tab -->
-        <div id="right-tab-asana" class="panel-body hidden">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
-            <div class="section-label" style="margin-bottom:0;">Asana Workspace</div>
-            <div style="display:flex; gap:10px;">
-              <a href="/privacy.html" class="link-btn">Privacy</a>
-              <a href="/support.html" class="link-btn">Support</a>
-            </div>
-          </div>
-          <div id="notion-sync-banner" class="helper-text" style="margin-bottom:10px;">
-            Connect your Asana account in the top header to load your real tasks and post approved entries live.
-          </div>
-          <div class="asana-summary" id="asana-summary">
-            <div class="metric-card">
-              <div class="metric-value" id="metric-total-hrs">0h</div>
-              <div class="metric-label">Approved &amp; Posted</div>
-            </div>
-            <div class="metric-card">
-              <div class="metric-value" id="metric-rd-hrs">0h</div>
-              <div class="metric-label">R&amp;D Qualified</div>
-            </div>
-            <div class="metric-card">
-              <div class="metric-value" id="metric-unedited">—</div>
-              <div class="metric-label">Accepted Unedited</div>
-            </div>
-            <div class="metric-card">
-              <div class="metric-value" id="metric-review-time">—</div>
-              <div class="metric-label">Review Time</div>
-            </div>
-          </div>
-          <div id="asana-log-list" class="asana-log-list">
-            <div class="empty-state">
-              No entries posted yet. Nothing is written to Asana until the engineer reviews and approves a draft.
-            </div>
-          </div>
-        </div>
-
-        <!-- Audit Trail Tab -->
-        <div id="right-tab-audit" class="panel-body hidden">
-          <div class="section-label">Guardrail Audit Trail</div>
-          <p class="helper-text">Tracks which verbatim instructions fired on each turn.</p>
-          <div id="audit-list" class="audit-list">
-            <div class="empty-state">Send a message or run a check to see guardrail enforcement logs.</div>
-          </div>
-        </div>
-      </aside>
-    </main>
-  </div>
-
-  <!-- Settings Modal (Offline vs Live LLM) -->
-  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2 id="modal-title">Engine Settings</h2>
-        <button id="btn-close-modal" class="btn btn-ghost btn-sm">Close</button>
-      </div>
-      <div class="modal-body">
-        <p class="helper-text">
-          By default, this prototype uses a deterministic local engine built strictly around the 9 instructions and mock documents so it works offline with zero setup. You can optionally connect a live LLM using the exact verbatim system prompt.
-        </p>
-
-        <label class="field">
-          <span>Mode</span>
-          <select id="setting-provider">
-            <option value="offline">Rule-Based Demo Engine (Scripted Offline Logic)</option>
-            <option value="gemini">Live Google Gemini API</option>
-            <option value="openai">Live OpenAI API</option>
-          </select>
-        </label>
-
-        <div id="live-llm-fields" class="hidden">
-          <label class="field">
-            <span>API Key (stored only in memory for this session)</span>
-            <input id="setting-apikey" type="password" placeholder="Paste API key..." />
-          </label>
-          <label class="field">
-            <span>Model</span>
-            <input id="setting-model" type="text" placeholder="e.g. gemini-2.5-flash or gpt-4o-mini" />
-          </label>
-        </div>
-
-        <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />
-
-        <label class="field">
-          <span>Hold-to-Check-In Hotkey (Wispr Flow style)</span>
-          <div style="display:flex; gap:8px;">
-            <select id="setting-hotkey" style="flex:1;">
-              <option value="CapsLock">CapsLock (Recommended)</option>
-              <option value="Alt">Alt / Option</option>
-              <option value="Control">Ctrl</option>
-              <option value="F8">F8</option>
-              <option value="Backquote">` (Backtick / Tilde)</option>
-            </select>
-            <button type="button" id="btn-record-hotkey" class="btn btn-secondary btn-sm">
-              Press custom key…
-            </button>
-          </div>
-          <span class="helper-text" style="margin:2px 0 0;">
-            Long-press (hold ~250ms) anywhere on the page to pop up the floating check-in chat box.
-          </span>
-        </label>
-
-        <label class="field">
-          <span>Check-in Nudge Interval</span>
-          <select id="setting-nudge-mins">
-            <option value="30">Every 30 minutes</option>
-            <option value="45">Every 45 minutes</option>
-            <option value="60" selected>Every 1 hour (Default)</option>
-            <option value="90">Every 90 minutes</option>
-            <option value="120">Every 2 hours</option>
-          </select>
-        </label>
-
-        <label class="field" style="flex-direction:row; align-items:center; justify-content:space-between; gap:10px; background:var(--surface-subtle); border:1px solid var(--border); padding:9px 11px; border-radius:6px;">
+    <!-- Main EOD Review Workspace -->
+    <div id="eod-workspace" class="hidden">
+      <!-- Quick Check-in Bar -->
+      <section class="card">
+        <div class="card-head">
           <div>
-            <div style="font-weight:600; font-size:12.5px;">Focus Mode</div>
-            <div class="helper-text" style="margin:0;">Suppresses check-in reminders during deep work.</div>
+            <h2 class="card-title">Log a Check-In</h2>
+            <p class="card-sub">
+              Add a 1-line note for any hour (or hold <span class="kbd">CapsLock</span> while on this page).
+            </p>
           </div>
-          <input id="setting-focus-mode" type="checkbox" style="width:16px; height:16px; cursor:pointer;" />
-        </label>
-
-        <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />
-
-        <div class="section-label">Notion Live Sync (Mock Asana Database)</div>
-        <p class="helper-text" style="margin-bottom:8px;">
-          Paste a Notion Internal Integration Secret from
-          <a href="https://www.notion.so/profile/integrations" target="_blank" rel="noopener noreferrer">notion.so/profile/integrations</a>
-          and connect it to your <strong>Asana Workspace (Mock)</strong> page (<code>••• → Connections</code>). Approved drafts will then post live to Notion.
-        </p>
-
-        <label class="field">
-          <span>Notion Integration Secret</span>
-          <input id="setting-notion-token" type="password" placeholder="ntn_... or secret_..." />
-        </label>
-
-        <label class="field">
-          <span>Asana Time &amp; Progress Log Database ID</span>
-          <input id="setting-notion-db" type="text" value="439ada86-58e6-8167-a733-ec5e3488f1c6" />
-        </label>
-
-        <div style="display:flex; align-items:center; gap:10px;">
-          <button type="button" id="btn-test-notion" class="btn btn-secondary btn-sm">
-            Test Notion Connection
-          </button>
-          <span id="notion-test-status" class="helper-text" style="margin:0;"></span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <label for="eod-date" style="font-size:12.5px; color:var(--subtle);">Date</label>
+            <input id="eod-date" type="date" style="width:auto;" />
+          </div>
         </div>
-      </div>
-      <div class="modal-footer">
-        <button id="btn-save-settings" class="btn btn-primary">Save Settings</button>
-      </div>
-    </div>
-  </div>
 
-  <!-- Paste Real Engineer Day Modal -->
-  <div id="import-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2 id="import-modal-title">Paste Real Engineer Check-ins</h2>
-        <button id="btn-close-import" class="btn btn-ghost btn-sm">Close</button>
-      </div>
-      <div class="modal-body">
-        <p class="helper-text">
-          Paste one hourly check-in per line (e.g. <code>09:00 fixed redis timeout bug</code>). Replaces the selected day's check-ins so you can test draft quality and unedited acceptance rate on real data.
-        </p>
-        <label class="field">
-          <span>Target Day</span>
-          <select id="import-day-select">
-            <option value="wednesday">Wednesday (2026-12-16)</option>
-            <option value="thursday">Thursday (2026-12-17)</option>
-            <option value="tuesday">Tuesday (2026-12-15)</option>
-          </select>
-        </label>
-        <label class="field">
-          <span>Hourly Check-ins (HH:00 text)</span>
-          <textarea id="import-lines" rows="6" style="width:100%; padding:8px; border:1px solid var(--border-strong); border-radius:6px; font-family:var(--mono); font-size:12px;" placeholder="09:00 k6 load test on api&#10;10:00 login bug&#10;11:00 billing sql cleanup&#10;14:00 updated onboarding doc"></textarea>
-        </label>
-      </div>
-      <div class="modal-footer">
-        <button id="btn-apply-import" class="btn btn-primary">Load &amp; Draft Day</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Wispr Flow–Style Floating Desktop Check-In Chat Box -->
-  <div id="flow-dock" class="flow-dock" title="Hold hotkey or click to open quick check-in chat box">
-    <!-- Gentle Hourly Reminder Bubble (auto-dismisses in 30s) -->
-    <div id="flow-reminder" class="flow-reminder hidden" role="status" aria-live="polite">
-      <div class="flow-reminder-body">
-        <div class="flow-reminder-head">
-          <span class="flow-reminder-title">Hourly Check-in Reminder</span>
-          <button type="button" id="btn-reminder-close" class="flow-reminder-x" title="Dismiss">✕</button>
-        </div>
-        <p id="flow-reminder-text" class="flow-reminder-text">
-          You haven't updated anything in the past hour. Would you like to update anything?
-        </p>
-        <div class="flow-reminder-actions">
-          <button type="button" id="btn-reminder-update" class="flow-reminder-cta">Update now</button>
-          <span id="flow-reminder-countdown" class="flow-reminder-timer">30s</span>
-        </div>
-      </div>
-      <div class="flow-reminder-progress">
-        <div id="flow-reminder-bar" class="flow-reminder-bar"></div>
-      </div>
-    </div>
-
-    <button type="button" id="btn-flow-trigger" class="flow-dock-pill">
-      <span class="flow-mic-dot"></span>
-      <span class="flow-dock-text">Hold <kbd id="flow-hotkey-label">CapsLock</kbd> to check in</span>
-    </button>
-  </div>
-
-  <div id="flow-overlay" class="flow-overlay hidden" role="dialog" aria-label="Quick Hourly Check-in">
-    <div class="flow-bar">
-      <div class="flow-bar-top">
-        <div class="flow-status-group">
-          <span class="flow-mic-dot"></span>
-          <span id="flow-status-text" class="flow-status-text">Quick Hourly Check-in</span>
-        </div>
-        <div class="flow-selectors">
-          <select id="flow-day-select" class="flow-select" title="Target day">
-            <option value="tuesday">Tue (12/15)</option>
-            <option value="wednesday">Wed (12/16)</option>
-            <option value="thursday">Thu (12/17)</option>
-          </select>
-          <select id="flow-hour-select" class="flow-select" title="Hour slot">
+        <form id="checkin-form" class="checkin-bar">
+          <select id="checkin-hour" aria-label="Hour slot">
             <option value="09:00">09:00</option>
             <option value="10:00">10:00</option>
             <option value="11:00">11:00</option>
             <option value="12:00">12:00</option>
+            <option value="13:00">13:00</option>
             <option value="14:00">14:00</option>
             <option value="15:00">15:00</option>
             <option value="16:00">16:00</option>
+            <option value="17:00">17:00</option>
           </select>
-          <button type="button" id="btn-flow-close" class="flow-icon-btn" title="Close (Esc)">
-            ✕
+          <select id="checkin-duration" aria-label="Duration">
+            <option value="0.5">0.5h</option>
+            <option value="1" selected>1.0h</option>
+            <option value="1.5">1.5h</option>
+            <option value="2">2.0h</option>
+          </select>
+          <input
+            id="checkin-text"
+            type="text"
+            placeholder="What did you work on? (e.g. Task 1 — fixed token refresh lock)"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-primary">Add Check-In</button>
+        </form>
+      </section>
+
+      <!-- End-of-Day Draft Review Table -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">End-of-Day Draft Review</h2>
+            <p class="card-sub" id="tasks-loaded-sub">
+              Match each check-in to an Asana task, edit notes if needed, then approve.
+            </p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btn-ai-draft" class="btn btn-secondary" title="Use server AI to polish notes and suggest task matches">
+              Auto-Draft with AI
+            </button>
+            <button id="btn-clear-day" class="btn btn-ghost">Clear Day</button>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table class="eod-table">
+            <thead>
+              <tr>
+                <th style="width:74px;">Hour</th>
+                <th style="width:76px;">Hrs</th>
+                <th style="width:250px;">Asana Task</th>
+                <th>Progress Update</th>
+                <th style="width:120px;">Status</th>
+                <th style="width:42px;"></th>
+              </tr>
+            </thead>
+            <tbody id="eod-rows"></tbody>
+          </table>
+        </div>
+
+        <div class="eod-footer">
+          <div class="summary-stats" id="eod-summary">0 check-ins logged.</div>
+          <button id="btn-approve-post" class="btn btn-primary" disabled>
+            Approve &amp; Post to Asana
           </button>
         </div>
-      </div>
+      </section>
+    </div>
+  </main>
 
-      <form id="flow-form" class="flow-input-row">
-        <input
-          id="flow-input"
-          type="text"
-          class="flow-input"
-          placeholder="What did you work on? (e.g. Billing cleanup — reconciled duplicate tax rows)"
-          autocomplete="off"
-        />
-        <button type="submit" class="flow-submit-btn">Log &amp; Draft ↵</button>
+  <!-- CapsLock Quick Check-in Overlay -->
+  <div id="capsule-modal" class="capsule-backdrop hidden" role="dialog" aria-modal="true" aria-label="Quick Check-In">
+    <div class="capsule-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <strong>Quick Check-In</strong>
+        <button id="btn-close-capsule" class="btn btn-ghost" type="button">Esc</button>
+      </div>
+      <form id="capsule-form" style="display:flex; gap:8px;">
+        <input id="capsule-input" type="text" placeholder="Type what you worked on and press Enter..." autocomplete="off" />
+        <button type="submit" class="btn btn-primary">Save</button>
       </form>
-
-      <div class="flow-bar-footer">
-        <span>Mention an Asana task name for instant matching. Press Esc to close.</span>
-        <button type="button" id="btn-flow-change-key" class="flow-link-btn">
-          Hotkey: <strong id="flow-footer-hotkey">CapsLock</strong> (change)
-        </button>
-      </div>
     </div>
   </div>
 
-  <script src="data.js?v=6"></script>
-  <script src="agent.js?v=6"></script>
-  <script src="app.js?v=6"></script>
+  <script src="eod.js?v=1"></script>
 </body>
 </html>

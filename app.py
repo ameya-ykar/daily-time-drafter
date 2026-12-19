@@ -37,6 +37,8 @@ SESSION_MAX_AGE = 60 * 60 * 24 * 14  # 14 days
 # Explicit allowlist so source code, .env files, and server secrets are never served publicly
 PUBLIC_FILES = {
     "index.html",
+    "demo.html",
+    "eod.js",
     "styles.css",
     "app.js",
     "agent.js",

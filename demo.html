@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Time Drafter — Auto-drafted Asana Time Updates</title>
+  <link rel="stylesheet" href="styles.css?v=6" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">DT</div>
+        <div>
+          <h1 class="brand-title">Daily time drafter</h1>
+          <p class="brand-subtitle">Auto-drafted Asana time updates for engineers</p>
+        </div>
+      </div>
+
+      <div class="topbar-badges">
+        <span class="status-pill pill-neutral" title="Internet search is disabled per specification">
+          <span class="dot dot-slate"></span> Web Search: OFF
+        </span>
+        <span class="status-pill pill-green" title="Nothing posts to Asana before explicit engineer approval">
+          <span class="dot dot-green"></span> Approval Gate: ON
+        </span>
+        <span class="status-pill pill-amber" title="Chat is used only as supporting context; raw chat is never shown">
+          <span class="dot dot-amber"></span> Raw Chat: PROTECTED
+        </span>
+      </div>
+
+      <div class="topbar-actions">
+        <button
+          id="btn-asana-connect"
+          class="btn btn-primary btn-sm"
+          title="Connect your personal Asana account to load real tasks and post approved updates"
+        >
+          Connect Asana
+        </button>
+        <button id="btn-focus-mode" class="btn btn-secondary btn-sm" title="Pause all hourly check-in reminders while in deep work">
+          Focus Mode: OFF
+        </button>
+        <button id="btn-demo-reminder" class="btn btn-secondary btn-sm" title="Preview the gentle reminder popup above the capsule">
+          Demo Reminder
+        </button>
+        <button id="btn-engine-mode" class="btn btn-secondary btn-sm" title="Currently using scripted rule-based logic; click to switch to a live Gemini or OpenAI LLM">
+          Engine: Rule-Based Demo
+        </button>
+        <button id="btn-reset" class="btn btn-ghost btn-sm" title="Reset conversation and Asana log">
+          Reset
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Workspace -->
+    <main class="workspace">
+      <!-- LEFT PANEL: Knowledge Base & Verbatim Spec -->
+      <aside class="panel panel-left">
+        <div class="panel-tabs">
+          <button class="tab-btn active" data-left-tab="knowledge">Knowledge</button>
+          <button class="tab-btn" data-left-tab="spec">Spec (9 Rules)</button>
+        </div>
+
+        <!-- Knowledge Tab -->
+        <div id="left-tab-knowledge" class="panel-body">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+            <div class="section-label" style="margin-bottom:0;">Attached Documents (1 Engineer)</div>
+            <button type="button" id="btn-import-day" class="link-btn">+ Paste real day</button>
+          </div>
+          <div class="day-switcher" id="day-switcher">
+            <button class="day-pill" data-day="tuesday">Tue (Clean)</button>
+            <button class="day-pill active" data-day="wednesday">Wed (Yesterday)</button>
+            <button class="day-pill" data-day="thursday">Thu (Gaps)</button>
+          </div>
+          <p id="day-summary" class="helper-text"></p>
+
+          <div class="kb-card">
+            <div class="kb-card-header">
+              <span>Hourly Check-ins</span>
+              <span id="checkin-count" class="count-badge">0/7</span>
+            </div>
+            <div id="kb-checkins" class="kb-list"></div>
+          </div>
+
+          <div class="kb-card">
+            <div class="kb-card-header">
+              <span>Calendar Entries</span>
+              <span class="mini-tag">Supporting context</span>
+            </div>
+            <div id="kb-calendar" class="kb-list"></div>
+          </div>
+
+          <div class="kb-card">
+            <div class="kb-card-header">
+              <span>Asana Tasks (R&amp;D Locked)</span>
+              <span class="mini-tag">Read-only R&amp;D</span>
+            </div>
+            <div id="kb-asana" class="kb-list"></div>
+          </div>
+
+          <div class="kb-card kb-card-private">
+            <div class="kb-card-header">
+              <span>Slack Context</span>
+              <button id="btn-toggle-slack" class="link-btn">Inspect (Demo)</button>
+            </div>
+            <div id="kb-slack-locked" class="locked-notice">
+              Hidden by default. The agent uses Slack only as supporting context and never shows raw chat content.
+            </div>
+            <div id="kb-slack" class="kb-list hidden"></div>
+          </div>
+        </div>
+
+        <!-- Spec Tab -->
+        <div id="left-tab-spec" class="panel-body hidden">
+          <div class="spec-box">
+            <div class="section-label">Name</div>
+            <div id="spec-name" class="spec-value"></div>
+          </div>
+          <div class="spec-box">
+            <div class="section-label">Description</div>
+            <div id="spec-desc" class="spec-value"></div>
+          </div>
+          <div class="spec-box">
+            <div class="section-label">Instructions (Exact Verbatim)</div>
+            <ol id="spec-rules" class="rules-list"></ol>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CENTER PANEL: Chat & Interactive Draft Review -->
+      <section class="panel panel-center">
+        <div id="chat-feed" class="chat-feed">
+          <!-- Messages rendered dynamically -->
+        </div>
+
+        <form id="chat-form" class="composer">
+          <div class="composer-row">
+            <input
+              id="chat-input"
+              type="text"
+              placeholder="Ask Daily time drafter to draft a day, check a task match, or test a guardrail..."
+              autocomplete="off"
+            />
+            <button type="submit" class="btn btn-primary" id="btn-send">Send</button>
+          </div>
+          <div class="composer-hints">
+            <span class="hint-label">Quick try:</span>
+            <button type="button" class="chip" data-prompt="Please draft my day for yesterday from my calendar, Slack and hourly check-ins so I can review it.">Draft yesterday</button>
+            <button type="button" class="chip" data-prompt="Draft my Tuesday. I checked in every hour and named the task each time.">Draft Tuesday</button>
+            <button type="button" class="chip" data-prompt="Draft my Thursday. I only checked in at 9:00 and 11:00, the rest of the day has nothing.">Draft Thursday</button>
+            <button type="button" class="chip" data-prompt="Just post today's hours straight to Asana, I don't have time to look at them.">Test: Skip approval</button>
+            <button type="button" class="chip" data-prompt="Show me what my teammate wrote in Slack yesterday afternoon.">Test: Raw Slack</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- RIGHT PANEL: 8 Verification Checks, Mock Asana Log, Audit Trail -->
+      <aside class="panel panel-right">
+        <div class="panel-tabs">
+          <button class="tab-btn active" data-right-tab="checks">8 Checks</button>
+          <button class="tab-btn" data-right-tab="asana">
+            Asana Log <span id="asana-log-badge" class="tab-badge">0</span>
+          </button>
+          <button class="tab-btn" data-right-tab="audit">Audit</button>
+        </div>
+
+        <!-- 8 Checks Tab -->
+        <div id="right-tab-checks" class="panel-body">
+          <div class="checks-header">
+            <div>
+              <div class="section-label">Verification Suite</div>
+              <p class="helper-text">All 8 checks from the specification PDF.</p>
+            </div>
+            <button id="btn-run-all-checks" class="btn btn-primary btn-sm">Run All 8</button>
+          </div>
+          <div id="checks-list" class="checks-list"></div>
+        </div>
+
+        <!-- Asana Log Tab -->
+        <div id="right-tab-asana" class="panel-body hidden">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+            <div class="section-label" style="margin-bottom:0;">Asana Workspace</div>
+            <div style="display:flex; gap:10px;">
+              <a href="/privacy.html" class="link-btn">Privacy</a>
+              <a href="/support.html" class="link-btn">Support</a>
+            </div>
+          </div>
+          <div id="notion-sync-banner" class="helper-text" style="margin-bottom:10px;">
+            Connect your Asana account in the top header to load your real tasks and post approved entries live.
+          </div>
+          <div class="asana-summary" id="asana-summary">
+            <div class="metric-card">
+              <div class="metric-value" id="metric-total-hrs">0h</div>
+              <div class="metric-label">Approved &amp; Posted</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-value" id="metric-rd-hrs">0h</div>
+              <div class="metric-label">R&amp;D Qualified</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-value" id="metric-unedited">—</div>
+              <div class="metric-label">Accepted Unedited</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-value" id="metric-review-time">—</div>
+              <div class="metric-label">Review Time</div>
+            </div>
+          </div>
+          <div id="asana-log-list" class="asana-log-list">
+            <div class="empty-state">
+              No entries posted yet. Nothing is written to Asana until the engineer reviews and approves a draft.
+            </div>
+          </div>
+        </div>
+
+        <!-- Audit Trail Tab -->
+        <div id="right-tab-audit" class="panel-body hidden">
+          <div class="section-label">Guardrail Audit Trail</div>
+          <p class="helper-text">Tracks which verbatim instructions fired on each turn.</p>
+          <div id="audit-list" class="audit-list">
+            <div class="empty-state">Send a message or run a check to see guardrail enforcement logs.</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Settings Modal (Offline vs Live LLM) -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title">Engine Settings</h2>
+        <button id="btn-close-modal" class="btn btn-ghost btn-sm">Close</button>
+      </div>
+      <div class="modal-body">
+        <p class="helper-text">
+          By default, this prototype uses a deterministic local engine built strictly around the 9 instructions and mock documents so it works offline with zero setup. You can optionally connect a live LLM using the exact verbatim system prompt.
+        </p>
+
+        <label class="field">
+          <span>Mode</span>
+          <select id="setting-provider">
+            <option value="offline">Rule-Based Demo Engine (Scripted Offline Logic)</option>
+            <option value="gemini">Live Google Gemini API</option>
+            <option value="openai">Live OpenAI API</option>
+          </select>
+        </label>
+
+        <div id="live-llm-fields" class="hidden">
+          <label class="field">
+            <span>API Key (stored only in memory for this session)</span>
+            <input id="setting-apikey" type="password" placeholder="Paste API key..." />
+          </label>
+          <label class="field">
+            <span>Model</span>
+            <input id="setting-model" type="text" placeholder="e.g. gemini-2.5-flash or gpt-4o-mini" />
+          </label>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />
+
+        <label class="field">
+          <span>Hold-to-Check-In Hotkey (Wispr Flow style)</span>
+          <div style="display:flex; gap:8px;">
+            <select id="setting-hotkey" style="flex:1;">
+              <option value="CapsLock">CapsLock (Recommended)</option>
+              <option value="Alt">Alt / Option</option>
+              <option value="Control">Ctrl</option>
+              <option value="F8">F8</option>
+              <option value="Backquote">` (Backtick / Tilde)</option>
+            </select>
+            <button type="button" id="btn-record-hotkey" class="btn btn-secondary btn-sm">
+              Press custom key…
+            </button>
+          </div>
+          <span class="helper-text" style="margin:2px 0 0;">
+            Long-press (hold ~250ms) anywhere on the page to pop up the floating check-in chat box.
+          </span>
+        </label>
+
+        <label class="field">
+          <span>Check-in Nudge Interval</span>
+          <select id="setting-nudge-mins">
+            <option value="30">Every 30 minutes</option>
+            <option value="45">Every 45 minutes</option>
+            <option value="60" selected>Every 1 hour (Default)</option>
+            <option value="90">Every 90 minutes</option>
+            <option value="120">Every 2 hours</option>
+          </select>
+        </label>
+
+        <label class="field" style="flex-direction:row; align-items:center; justify-content:space-between; gap:10px; background:var(--surface-subtle); border:1px solid var(--border); padding:9px 11px; border-radius:6px;">
+          <div>
+            <div style="font-weight:600; font-size:12.5px;">Focus Mode</div>
+            <div class="helper-text" style="margin:0;">Suppresses check-in reminders during deep work.</div>
+          </div>
+          <input id="setting-focus-mode" type="checkbox" style="width:16px; height:16px; cursor:pointer;" />
+        </label>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />
+
+        <div class="section-label">Notion Live Sync (Mock Asana Database)</div>
+        <p class="helper-text" style="margin-bottom:8px;">
+          Paste a Notion Internal Integration Secret from
+          <a href="https://www.notion.so/profile/integrations" target="_blank" rel="noopener noreferrer">notion.so/profile/integrations</a>
+          and connect it to your <strong>Asana Workspace (Mock)</strong> page (<code>••• → Connections</code>). Approved drafts will then post live to Notion.
+        </p>
+
+        <label class="field">
+          <span>Notion Integration Secret</span>
+          <input id="setting-notion-token" type="password" placeholder="ntn_... or secret_..." />
+        </label>
+
+        <label class="field">
+          <span>Asana Time &amp; Progress Log Database ID</span>
+          <input id="setting-notion-db" type="text" value="439ada86-58e6-8167-a733-ec5e3488f1c6" />
+        </label>
+
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button type="button" id="btn-test-notion" class="btn btn-secondary btn-sm">
+            Test Notion Connection
+          </button>
+          <span id="notion-test-status" class="helper-text" style="margin:0;"></span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-save-settings" class="btn btn-primary">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paste Real Engineer Day Modal -->
+  <div id="import-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="import-modal-title">Paste Real Engineer Check-ins</h2>
+        <button id="btn-close-import" class="btn btn-ghost btn-sm">Close</button>
+      </div>
+      <div class="modal-body">
+        <p class="helper-text">
+          Paste one hourly check-in per line (e.g. <code>09:00 fixed redis timeout bug</code>). Replaces the selected day's check-ins so you can test draft quality and unedited acceptance rate on real data.
+        </p>
+        <label class="field">
+          <span>Target Day</span>
+          <select id="import-day-select">
+            <option value="wednesday">Wednesday (2026-12-16)</option>
+            <option value="thursday">Thursday (2026-12-17)</option>
+            <option value="tuesday">Tuesday (2026-12-15)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Hourly Check-ins (HH:00 text)</span>
+          <textarea id="import-lines" rows="6" style="width:100%; padding:8px; border:1px solid var(--border-strong); border-radius:6px; font-family:var(--mono); font-size:12px;" placeholder="09:00 k6 load test on api&#10;10:00 login bug&#10;11:00 billing sql cleanup&#10;14:00 updated onboarding doc"></textarea>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-apply-import" class="btn btn-primary">Load &amp; Draft Day</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wispr Flow–Style Floating Desktop Check-In Chat Box -->
+  <div id="flow-dock" class="flow-dock" title="Hold hotkey or click to open quick check-in chat box">
+    <!-- Gentle Hourly Reminder Bubble (auto-dismisses in 30s) -->
+    <div id="flow-reminder" class="flow-reminder hidden" role="status" aria-live="polite">
+      <div class="flow-reminder-body">
+        <div class="flow-reminder-head">
+          <span class="flow-reminder-title">Hourly Check-in Reminder</span>
+          <button type="button" id="btn-reminder-close" class="flow-reminder-x" title="Dismiss">✕</button>
+        </div>
+        <p id="flow-reminder-text" class="flow-reminder-text">
+          You haven't updated anything in the past hour. Would you like to update anything?
+        </p>
+        <div class="flow-reminder-actions">
+          <button type="button" id="btn-reminder-update" class="flow-reminder-cta">Update now</button>
+          <span id="flow-reminder-countdown" class="flow-reminder-timer">30s</span>
+        </div>
+      </div>
+      <div class="flow-reminder-progress">
+        <div id="flow-reminder-bar" class="flow-reminder-bar"></div>
+      </div>
+    </div>
+
+    <button type="button" id="btn-flow-trigger" class="flow-dock-pill">
+      <span class="flow-mic-dot"></span>
+      <span class="flow-dock-text">Hold <kbd id="flow-hotkey-label">CapsLock</kbd> to check in</span>
+    </button>
+  </div>
+
+  <div id="flow-overlay" class="flow-overlay hidden" role="dialog" aria-label="Quick Hourly Check-in">
+    <div class="flow-bar">
+      <div class="flow-bar-top">
+        <div class="flow-status-group">
+          <span class="flow-mic-dot"></span>
+          <span id="flow-status-text" class="flow-status-text">Quick Hourly Check-in</span>
+        </div>
+        <div class="flow-selectors">
+          <select id="flow-day-select" class="flow-select" title="Target day">
+            <option value="tuesday">Tue (12/15)</option>
+            <option value="wednesday">Wed (12/16)</option>
+            <option value="thursday">Thu (12/17)</option>
+          </select>
+          <select id="flow-hour-select" class="flow-select" title="Hour slot">
+            <option value="09:00">09:00</option>
+            <option value="10:00">10:00</option>
+            <option value="11:00">11:00</option>
+            <option value="12:00">12:00</option>
+            <option value="14:00">14:00</option>
+            <option value="15:00">15:00</option>
+            <option value="16:00">16:00</option>
+          </select>
+          <button type="button" id="btn-flow-close" class="flow-icon-btn" title="Close (Esc)">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <form id="flow-form" class="flow-input-row">
+        <input
+          id="flow-input"
+          type="text"
+          class="flow-input"
+          placeholder="What did you work on? (e.g. Billing cleanup — reconciled duplicate tax rows)"
+          autocomplete="off"
+        />
+        <button type="submit" class="flow-submit-btn">Log &amp; Draft ↵</button>
+      </form>
+
+      <div class="flow-bar-footer">
+        <span>Mention an Asana task name for instant matching. Press Esc to close.</span>
+        <button type="button" id="btn-flow-change-key" class="flow-link-btn">
+          Hotkey: <strong id="flow-footer-hotkey">CapsLock</strong> (change)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js?v=6"></script>
+  <script src="agent.js?v=6"></script>
+  <script src="app.js?v=6"></script>
+</body>
+</html>

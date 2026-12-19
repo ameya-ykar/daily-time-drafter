@@ -112,10 +112,20 @@ def test_health_falls_back_to_openai_when_gemini_missing(client, monkeypatch):
 # 2. Static File Allowlist Security
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("path", ["/", "/index.html", "/privacy.html", "/support.html", "/data.js", "/agent.js"])
+@pytest.mark.parametrize(
+    "path", ["/", "/index.html", "/eod.js", "/demo.html", "/privacy.html", "/support.html", "/data.js", "/agent.js"]
+)
 def test_public_files_allowed(client, path):
     res = client.get(path)
     assert res.status_code == 200
+
+
+def test_homepage_is_clean_eod_without_slack_or_notion_fluff(client):
+    html = client.get("/").text.lower()
+    assert "end-of-day" in html
+    assert "approve &amp; post to asana" in html
+    assert "slack" not in html
+    assert "notion" not in html
 
 
 @pytest.mark.parametrize(
