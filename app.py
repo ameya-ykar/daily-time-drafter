@@ -439,8 +439,9 @@ async def post_asana_entries(request: Request):
         t_status, t_data, session = await asana_request(
             session, "POST", f"/tasks/{task_gid}/time_tracking_entries", json_body=time_payload
         )
-        # If Asana rejects `description` (HTTP 400), retry with minimal fields only
-        if t_status == 400:
+        # If Asana rejects `description` (HTTP 400 or 402 Timesheets & Budgets add-on),
+        # retry with core Advanced/Enterprise fields only (duration_minutes + entered_on)
+        if t_status in (400, 402):
             minimal_payload: dict[str, Any] = {"data": {"duration_minutes": duration_minutes}}
             if entered_on:
                 minimal_payload["data"]["entered_on"] = entered_on
