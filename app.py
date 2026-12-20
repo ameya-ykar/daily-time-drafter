@@ -439,11 +439,23 @@ async def post_asana_entries(request: Request):
         t_status, t_data, session = await asana_request(
             session, "POST", f"/tasks/{task_gid}/time_tracking_entries", json_body=time_payload
         )
+        # If Asana rejects `description` (HTTP 400), retry with minimal fields only
+        if t_status == 400:
+            minimal_payload: dict[str, Any] = {"data": {"duration_minutes": duration_minutes}}
+            if entered_on:
+                minimal_payload["data"]["entered_on"] = entered_on
+            t_status, t_data, session = await asana_request(
+                session, "POST", f"/tasks/{task_gid}/time_tracking_entries", json_body=minimal_payload
+            )
+
+        time_entry_error = None
+        if t_status not in (200, 201):
+            time_entry_error = ((t_data.get("errors") or [{}])[0]).get("message") or f"HTTP {t_status}"
 
         # 2. Always post concise progress comment so the narrative is visible on the task
         comment_text = f"Daily Time Drafter ({entered_on} {hour} — {duration_hrs:g}h):\n{progress_note}".strip()
         if t_status not in (200, 201):
-            # Fallback for Free/Starter Asana plans without native time tracking
+            # Fallback for Free/Starter Asana plans or missing time_tracking write scope
             mode = "comment_fallback"
         else:
             mode = "time_entry_and_comment"
@@ -459,6 +471,8 @@ async def post_asana_entries(request: Request):
                     "hour": hour,
                     "durationMinutes": duration_minutes,
                     "mode": mode,
+                    "timeEntryStatus": t_status,
+                    "timeEntryError": time_entry_error,
                 }
             )
         else:
