@@ -46,6 +46,7 @@ PUBLIC_FILES = {
     "wispr-v1.html",
     "privacy.html",
     "support.html",
+    "asana_screencast.mp4",
     "daily_time_drafter_demo.mp4",
     "daily_time_drafter_walkthrough.mp4",
 }
