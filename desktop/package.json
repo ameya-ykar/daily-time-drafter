@@ -1,0 +1,59 @@
+{
+  "name": "daily-time-drafter-desktop",
+  "version": "0.1.0",
+  "description": "Lightweight anti-surveillance desktop companion for Daily Time Drafter with global hotkey, floating check-in capsule, and hourly reminders.",
+  "author": "Daily Time Drafter",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/store.test.mjs",
+    "build:win": "electron-builder --win"
+  },
+  "keywords": [
+    "asana",
+    "time-tracking",
+    "productivity",
+    "electron"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.dailytimedrafter.desktop",
+    "productName": "Daily Time Drafter",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Daily Time Drafter"
+    }
+  }
+}

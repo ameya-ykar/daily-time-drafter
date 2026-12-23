@@ -8,14 +8,19 @@ Run locally:
 
 from __future__ import annotations
 
+import base64
+from collections import defaultdict
+import hashlib
 import json
 import os
+import re
 import secrets
 import time
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode, urlparse
 
+from cryptography.fernet import Fernet, InvalidToken
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
@@ -53,21 +58,83 @@ PUBLIC_FILES = {
 
 app = FastAPI(title="Daily Time Drafter API", docs_url=None, redoc_url=None)
 
+SAFE_GID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_EPHEMERAL_DEV_SECRET = secrets.token_urlsafe(32)
+_DRAFT_RATE_WINDOW_SEC = 60
+_DRAFT_RATE_MAX_CALLS = 20
+_draft_rate_hits: dict[str, list[float]] = defaultdict(list)
+
 
 # ---------------------------------------------------------------------------
-# Configuration & Session Helpers
+# Security Middleware: CSRF Origin Verification & HTTP Security Headers
+# ---------------------------------------------------------------------------
+
+@app.middleware("http")
+async def security_headers_and_csrf(request: Request, call_next):
+    # Defense-in-depth CSRF check on state-changing requests
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        origin = request.headers.get("origin")
+        if origin:
+            expected_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+            origin_host = urlparse(origin).netloc
+            if expected_host and origin_host and origin_host.lower() != expected_host.lower():
+                return JSONResponse({"detail": "Blocked by CSRF origin check."}, status_code=403)
+
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; "
+        "connect-src 'self'; "
+        "frame-ancestors 'none'; "
+        "base-uri 'self'; "
+        "form-action 'self'"
+    )
+    if is_secure_request(request):
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
+
+
+# ---------------------------------------------------------------------------
+# Configuration & Encrypted Session Helpers
 # ---------------------------------------------------------------------------
 
 def get_secret() -> str:
     secret = os.environ.get("SESSION_SECRET", "").strip()
-    if not secret:
-        # Local dev fallback only; Render/production always sets SESSION_SECRET
-        secret = "dev-only-insecure-secret-change-me"
-    return secret
+    if secret:
+        return secret
+    if os.environ.get("RENDER") or os.environ.get("PRODUCTION"):
+        raise RuntimeError("SESSION_SECRET environment variable must be set in production.")
+    # Ephemeral per-process random secret for local development only
+    return _EPHEMERAL_DEV_SECRET
 
 
 def serializer() -> URLSafeTimedSerializer:
     return URLSafeTimedSerializer(get_secret(), salt="daily-time-drafter-v1")
+
+
+def _fernet() -> Fernet:
+    key_bytes = hashlib.sha256(f"dtd-session-enc-v1:{get_secret()}".encode("utf-8")).digest()
+    return Fernet(base64.urlsafe_b64encode(key_bytes))
+
+
+def encode_session(data: dict[str, Any]) -> str:
+    plaintext = json.dumps(data, separators=(",", ":")).encode("utf-8")
+    return _fernet().encrypt(plaintext).decode("ascii")
+
+
+def decode_session(raw: str) -> dict[str, Any] | None:
+    try:
+        decrypted = _fernet().decrypt(raw.encode("ascii"), ttl=SESSION_MAX_AGE)
+        parsed = json.loads(decrypted.decode("utf-8"))
+        return parsed if isinstance(parsed, dict) else None
+    except (InvalidToken, ValueError, TypeError, UnicodeError):
+        return None
 
 
 def asana_configured() -> bool:
@@ -109,14 +176,11 @@ def read_session(request: Request) -> dict[str, Any] | None:
     raw = request.cookies.get(SESSION_COOKIE_NAME)
     if not raw:
         return None
-    try:
-        return serializer().loads(raw, max_age=SESSION_MAX_AGE)
-    except (BadSignature, SignatureExpired):
-        return None
+    return decode_session(raw)
 
 
 def write_session_cookie(response: JSONResponse | RedirectResponse, request: Request, data: dict[str, Any]) -> None:
-    token = serializer().dumps(data)
+    token = encode_session(data)
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=token,
@@ -248,7 +312,7 @@ async def asana_login(request: Request):
 @app.get("/auth/asana/callback")
 async def asana_callback(request: Request, code: str | None = None, state: str | None = None, error: str | None = None):
     if error:
-        return RedirectResponse(url=f"/?asana_error={error}", status_code=302)
+        return RedirectResponse(url=f"/?asana_error={quote(error, safe='')}", status_code=302)
     if not code or not state:
         return RedirectResponse(url="/?asana_error=missing_code", status_code=302)
 
@@ -408,6 +472,8 @@ async def post_asana_entries(request: Request):
     entries = body.get("entries") or []
     if not entries:
         raise HTTPException(status_code=400, detail="No entries provided.")
+    if not isinstance(entries, list) or len(entries) > 50:
+        raise HTTPException(status_code=400, detail="Invalid entries list (max 50 entries per request).")
 
     results: list[dict[str, Any]] = []
     errors: list[dict[str, Any]] = []
@@ -416,6 +482,9 @@ async def post_asana_entries(request: Request):
         task_gid = str(entry.get("taskId") or entry.get("taskGid") or "").strip()
         if not task_gid:
             errors.append({"hour": entry.get("hour"), "error": "Missing Asana task ID."})
+            continue
+        if not SAFE_GID_RE.match(task_gid):
+            errors.append({"hour": entry.get("hour"), "error": "Invalid Asana task ID format."})
             continue
 
         duration_hrs = float(entry.get("duration") or 1)
@@ -523,6 +592,19 @@ Follow ALL rules strictly:
 
 @app.post("/api/draft")
 async def draft_with_server_llm(request: Request):
+    session = read_session(request)
+    if not session:
+        raise HTTPException(status_code=401, detail="Connect Asana before using server AI drafting.")
+
+    # Simple sliding-window per-user rate limit
+    rate_key = str((session.get("user") or {}).get("gid") or (request.client.host if request.client else "anon"))
+    now = time.time()
+    recent_hits = [ts for ts in _draft_rate_hits[rate_key] if now - ts < _DRAFT_RATE_WINDOW_SEC]
+    if len(recent_hits) >= _DRAFT_RATE_MAX_CALLS:
+        raise HTTPException(status_code=429, detail="Rate limit exceeded. Please wait a minute before drafting again.")
+    recent_hits.append(now)
+    _draft_rate_hits[rate_key] = recent_hits
+
     provider = llm_provider()
     if not provider:
         raise HTTPException(
@@ -531,10 +613,19 @@ async def draft_with_server_llm(request: Request):
         )
 
     body = await request.json()
-    tasks = body.get("tasks") or []
-    check_ins = body.get("checkIns") or []
-    calendar = body.get("calendar") or []
-    workday_hours = body.get("workdayHours") or ["09:00", "10:00", "11:00", "12:00", "14:00", "15:00", "16:00"]
+    tasks = (body.get("tasks") or [])[:150]
+    raw_check_ins = (body.get("checkIns") or [])[:50]
+    check_ins = [
+        {
+            "hour": str(c.get("hour") or "")[:16],
+            "duration": c.get("duration", 1),
+            "text": str(c.get("text") or "")[:1000],
+        }
+        for c in raw_check_ins
+        if isinstance(c, dict)
+    ]
+    calendar = (body.get("calendar") or [])[:30]
+    workday_hours = (body.get("workdayHours") or ["09:00", "10:00", "11:00", "12:00", "14:00", "15:00", "16:00"])[:24]
 
     user_prompt = json.dumps(
         {
@@ -542,8 +633,14 @@ async def draft_with_server_llm(request: Request):
             "checkIns": check_ins,
             "calendarSupportingContext": calendar,
             "asanaTasks": [
-                {"id": t.get("id"), "name": t.get("name"), "project": t.get("project"), "rdStatus": t.get("rdStatus")}
+                {
+                    "id": str(t.get("id") or "")[:64],
+                    "name": str(t.get("name") or "")[:200],
+                    "project": str(t.get("project") or "")[:120],
+                    "rdStatus": str(t.get("rdStatus") or "")[:64],
+                }
                 for t in tasks
+                if isinstance(t, dict)
             ],
         },
         indent=2,
@@ -553,13 +650,13 @@ async def draft_with_server_llm(request: Request):
         if provider == "gemini":
             key = os.environ["GEMINI_API_KEY"].strip()
             model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             payload = {
                 "system_instruction": {"parts": [{"text": DRAFT_SYSTEM_PROMPT}]},
                 "contents": [{"parts": [{"text": user_prompt}]}],
                 "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1},
             }
-            resp = await client.post(url, json=payload)
+            resp = await client.post(url, headers={"x-goog-api-key": key}, json=payload)
             if resp.status_code != 200:
                 raise HTTPException(status_code=502, detail=f"Gemini API error ({resp.status_code}).")
             text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]

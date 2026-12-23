@@ -65,7 +65,7 @@ def make_authed_client(monkeypatch, session_data: dict[str, Any] | None = None) 
         "expires_at": int(time.time()) + 3600,
         "user": {"gid": "u1", "name": "Alex Rivera", "email": "alex@example.com"},
     }
-    signed = backend.serializer().dumps(data)
+    signed = backend.encode_session(data)
     c.cookies.set(backend.SESSION_COOKIE_NAME, signed, domain="testserver.local", path="/")
     return c
 
@@ -416,14 +416,21 @@ def test_post_entries_falls_back_to_comment_on_free_starter_plan(monkeypatch):
 # 7. Server-Side AI Drafting (/api/draft)
 # ---------------------------------------------------------------------------
 
-def test_draft_returns_503_without_llm_key(client):
+def test_draft_requires_auth(client):
     res = client.post("/api/draft", json={"tasks": [], "checkIns": []})
+    assert res.status_code == 401
+
+
+def test_draft_returns_503_without_llm_key(monkeypatch):
+    c = make_authed_client(monkeypatch)
+    res = c.post("/api/draft", json={"tasks": [], "checkIns": []})
     assert res.status_code == 503
 
 
-def test_draft_with_gemini_returns_structured_json(client, monkeypatch):
+def test_draft_with_gemini_returns_structured_json(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "fake-gem-key")
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    c = make_authed_client(monkeypatch)
 
     draft_obj = {
         "summary": "Drafted 1 matched hour and 1 unaccounted hour.",
@@ -441,6 +448,8 @@ def test_draft_with_gemini_returns_structured_json(client, monkeypatch):
 
     async def fake_post(self, url, json=None, headers=None, **kwargs):
         assert "generativelanguage.googleapis.com" in url
+        assert "fake-gem-key" not in url  # Key must NEVER be in URL query string
+        assert headers and headers.get("x-goog-api-key") == "fake-gem-key"
         return DummyHTTPResponse(
             200,
             {"candidates": [{"content": {"parts": [{"text": backend.json.dumps(draft_obj)}]}}]},
@@ -448,7 +457,7 @@ def test_draft_with_gemini_returns_structured_json(client, monkeypatch):
 
     monkeypatch.setattr(backend.httpx.AsyncClient, "post", fake_post)
 
-    res = client.post(
+    res = c.post(
         "/api/draft",
         json={
             "tasks": [{"id": "t1", "name": "Task 1", "project": "Demo", "rdStatus": "Unset on Ticket"}],
@@ -460,3 +469,61 @@ def test_draft_with_gemini_returns_structured_json(client, monkeypatch):
     assert body["ok"] is True
     assert body["provider"] == "gemini"
     assert body["draft"]["entries"][0]["taskId"] == "t1"
+
+
+# ---------------------------------------------------------------------------
+# 8. Data Security Regression Tests
+# ---------------------------------------------------------------------------
+
+def test_session_cookie_is_encrypted_not_plaintext_base64():
+    raw = backend.encode_session({"access_token": "super_secret_asana_tok", "refresh_token": "ref_secret_999"})
+    assert "super_secret_asana_tok" not in raw
+    assert "ref_secret_999" not in raw
+    decoded = backend.decode_session(raw)
+    assert decoded["access_token"] == "super_secret_asana_tok"
+
+
+def test_security_headers_present_on_responses(client):
+    res = client.get("/")
+    assert res.headers.get("x-frame-options") == "DENY"
+    assert res.headers.get("x-content-type-options") == "nosniff"
+    assert res.headers.get("referrer-policy") == "no-referrer"
+    assert "frame-ancestors 'none'" in (res.headers.get("content-security-policy") or "")
+
+
+def test_csrf_blocks_cross_origin_post(monkeypatch):
+    c = make_authed_client(monkeypatch)
+    res = c.post("/auth/logout", headers={"Origin": "https://evil.example.com"})
+    assert res.status_code == 403
+
+
+def test_post_entries_rejects_path_traversal_task_gid(monkeypatch):
+    c = make_authed_client(monkeypatch)
+
+    async def fail_if_called(self, *args, **kwargs):
+        raise AssertionError("Asana API must never be called with a traversal task_gid")
+
+    monkeypatch.setattr(backend.httpx.AsyncClient, "request", fail_if_called)
+
+    res = c.post(
+        "/api/asana/post-entries",
+        json={
+            "approved": True,
+            "entries": [{"taskId": "../projects/999", "hour": "10:00", "duration": 1, "progressNote": "hi"}],
+        },
+    )
+    assert res.status_code == 502
+    assert "Invalid Asana task ID format" in res.json()["errors"][0]["error"]
+
+
+def test_oauth_callback_url_encodes_error_param(client):
+    res = client.get("/auth/asana/callback?error=access_denied%26asana%3Dconnected", follow_redirects=False)
+    assert res.status_code == 302
+    assert res.headers["location"] == "/?asana_error=access_denied%26asana%3Dconnected"
+
+
+def test_production_fails_closed_without_session_secret(monkeypatch):
+    monkeypatch.delenv("SESSION_SECRET", raising=False)
+    monkeypatch.setenv("RENDER", "true")
+    with pytest.raises(RuntimeError):
+        backend.get_secret()

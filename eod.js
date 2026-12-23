@@ -341,7 +341,7 @@
             <tr class="${needsAttention ? "row-attention" : ""}">
               <td><strong>${escapeHtml(row.hour)}</strong></td>
               <td>
-                <input type="number" min="0.25" max="12" step="0.25" value="${row.duration}" data-idx="${idx}" data-field="duration" style="width:68px;" />
+                <input type="number" min="0.25" max="12" step="0.25" value="${Number(row.duration) || 1}" data-idx="${idx}" data-field="duration" style="width:68px;" />
               </td>
               <td>
                 <select data-idx="${idx}" data-field="taskId">${taskOptions}</select>
@@ -502,7 +502,19 @@
       state.previewMode = false;
       state.user = null;
       state.tasks = [];
-      showBanner("Disconnected from Asana.", "neutral");
+      state.rows = [];
+      state.posted = [];
+      try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith("dtd_eod_")) {
+            localStorage.removeItem(k);
+          }
+        }
+      } catch {
+        // Ignore storage errors
+      }
+      showBanner("Disconnected from Asana and cleared local session drafts.", "neutral");
       render();
       return;
     }
