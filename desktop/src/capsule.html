@@ -101,16 +101,15 @@
     .flow-dock-pill {
       display: inline-flex;
       align-items: center;
-      gap: 9px;
+      gap: 6px;
       background: rgba(15, 23, 42, 0.92);
       color: #f8fafc;
       border: 1px solid rgba(148, 163, 184, 0.28);
       border-radius: 999px;
-      padding: 9px 15px 9px 13px;
+      padding: 5px 7px 5px 13px;
       font-family: inherit;
       font-size: 13px;
       font-weight: 600;
-      cursor: pointer;
       box-shadow: 0 12px 30px rgba(15, 23, 42, 0.4), 0 0 0 1px rgba(59, 130, 246, 0.22);
       transition: transform 0.14s ease, border-color 0.14s ease;
     }
@@ -118,6 +117,40 @@
     .flow-dock-pill:hover {
       transform: translateY(-1px);
       border-color: rgba(96, 165, 250, 0.65);
+    }
+
+    .pill-main-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: transparent;
+      border: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      padding: 4px 2px;
+    }
+
+    .pill-close-btn {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      color: #94a3b8;
+      border-radius: 999px;
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 11px;
+      line-height: 1;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .pill-close-btn:hover {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(248, 113, 113, 0.5);
+      color: #fecaca;
     }
 
     .flow-dock-pill kbd {
@@ -349,13 +382,16 @@
     </div>
 
     <!-- Compact Floating Pill -->
-    <button id="pill-btn" type="button" class="flow-dock-pill hidden" title="Click to log a quick check-in">
-      <span class="flow-mic-dot" aria-hidden="true"></span>
-      <span class="flow-mini-bars" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span id="pill-label">Check-In (09:00)</span>
-      <span id="pill-count" class="pending-badge hidden">0</span>
-      <kbd id="pill-hotkey">Ctrl+Shift+Space</kbd>
-    </button>
+    <div id="pill-btn" class="flow-dock-pill hidden">
+      <button id="pill-open-btn" type="button" class="pill-main-btn" title="Click to log a quick check-in">
+        <span class="flow-mic-dot" aria-hidden="true"></span>
+        <span class="flow-mini-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span id="pill-label">Check-In (09:00)</span>
+        <span id="pill-count" class="pending-badge hidden">0</span>
+        <kbd id="pill-hotkey">Ctrl+Shift+Space</kbd>
+      </button>
+      <button id="pill-close-btn" type="button" class="pill-close-btn" title="Hide floating pill (Ctrl+Shift+Space or tray icon to reopen)" aria-label="Hide floating pill">✕</button>
+    </div>
 
     <!-- Expanded Check-In Bar -->
     <div id="expanded-bar" class="flow-bar hidden" role="dialog" aria-label="Quick Check-In">

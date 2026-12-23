@@ -76,8 +76,13 @@
     barTitle.textContent = `Quick Check-In — ${hourSelect.value} slot`;
   });
 
-  pillBtn.addEventListener("click", () => {
+  $("pill-open-btn").addEventListener("click", () => {
     window.dtdDesktop.setCapsuleMode("expanded");
+  });
+
+  $("pill-close-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    window.dtdDesktop.setCapsuleMode("hidden");
   });
 
   $("btn-nudge-log").addEventListener("click", () => {

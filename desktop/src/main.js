@@ -55,7 +55,7 @@ let syncPollTimer = null;
 let isQuitting = false;
 
 const MODE_BOUNDS = {
-  pill: { width: 340, height: 74 },
+  pill: { width: 375, height: 74 },
   nudge: { width: 420, height: 170 },
   expanded: { width: 590, height: 220 },
 };
@@ -451,6 +451,10 @@ function setupIpc(rebuildTrayMenu) {
   ipcMain.handle("capsule:set-mode", (_event, mode) => {
     if (!ALLOWED_CAPSULE_MODES.has(mode)) {
       return { ok: false, error: "Invalid capsule mode." };
+    }
+    if (mode === "hidden") {
+      store.updateSettings({ showDockPill: false });
+      rebuildTrayMenu();
     }
     setCapsuleMode(mode);
     return { ok: true, mode: capsuleMode };
