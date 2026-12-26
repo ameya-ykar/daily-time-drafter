@@ -11,6 +11,11 @@
   ];
 
   const WORKDAY_HOURS = ["09:00", "10:00", "11:00", "12:00", "14:00", "15:00", "16:00"];
+  const STOP_WORDS = new Set([
+    "the", "and", "for", "with", "from", "into", "that", "this", "have", "had",
+    "on", "in", "to", "of", "at", "by", "up", "an", "as", "or", "is", "my", "we", "it",
+    "am", "pm", "yesterday", "today", "worked", "working", "fixed", "updated", "sync", "hour", "task",
+  ]);
 
   const state = {
     authenticated: false,
@@ -19,11 +24,40 @@
     previewMode: false,
     user: null,
     tasks: [],
+    taskById: new Map(),
+    taskIndex: [],
+    loadingTasks: false,
+    tasksError: null,
     date: todayIso(),
     rows: [], // { id, hour, duration, rawText, taskId, progressNote, status, uncertaintyNote, rdStatus }
     posted: [], // { hour, duration, taskId, taskName, progressNote, mode, postedAt }
     holdTimer: null,
   };
+
+  function tokenize(text) {
+    const out = new Set();
+    const matches = (text || "").toLowerCase().match(/[a-z0-9]{2,}/g);
+    if (!matches) return out;
+    for (const w of matches) {
+      if (!STOP_WORDS.has(w)) out.add(w);
+    }
+    return out;
+  }
+
+  function setTasks(tasks) {
+    state.tasks = Array.isArray(tasks) ? tasks : [];
+    state.taskById = new Map();
+    state.taskIndex = state.tasks.map((t) => {
+      const idStr = String(t.id ?? "");
+      state.taskById.set(idStr, t);
+      return {
+        task: t,
+        nameLower: (t.name || "").toLowerCase(),
+        idLower: idStr.toLowerCase(),
+        tokens: tokenize(`${t.name || ""} ${t.project || ""}`),
+      };
+    });
+  }
 
   const $ = (id) => document.getElementById(id);
 
@@ -154,7 +188,7 @@
     }
   }
 
-  // ---- Dynamic Local Task Matching (Zero Hardcoded IDs) ----
+  // ---- Dynamic Local Task Matching (Zero Hardcoded IDs, Pre-Indexed) ----
   function matchTask(text) {
     const lower = (text || "").toLowerCase().trim();
     if (!lower) {
@@ -162,11 +196,12 @@
     }
 
     // 1. Exact task name or full Task ID match first (check ALL tasks so "Task 1 or Task 2" flags ambiguity!)
-    const exactMatches = state.tasks.filter((t) => {
-      const nameLower = (t.name || "").toLowerCase();
-      const idLower = String(t.id || "").toLowerCase();
-      return (nameLower && lower.includes(nameLower)) || (idLower.length >= 4 && lower.includes(idLower));
-    });
+    const exactMatches = [];
+    for (const entry of state.taskIndex) {
+      if ((entry.nameLower && lower.includes(entry.nameLower)) || (entry.idLower.length >= 4 && lower.includes(entry.idLower))) {
+        exactMatches.push(entry.task);
+      }
+    }
     if (exactMatches.length === 1) {
       return { status: "matched", task: exactMatches[0], uncertaintyNote: null };
     }
@@ -179,26 +214,18 @@
       };
     }
 
-    // 2. Token-overlap matching across task names & projects (clean stopwords)
-    const stopWords = new Set([
-      "the", "and", "for", "with", "from", "into", "that", "this", "have", "had",
-      "on", "in", "to", "of", "at", "by", "up", "an", "as", "or", "is", "my", "we", "it",
-      "am", "pm", "yesterday", "today", "worked", "working", "fixed", "updated", "sync", "hour", "task",
-    ]);
-    const tokens = new Set((lower.match(/[a-z0-9]{2,}/g) || []).filter((w) => !stopWords.has(w)));
+    // 2. Token-overlap matching across pre-tokenized task names & projects
+    const tokens = tokenize(lower);
     if (tokens.size > 0) {
-      const scored = state.tasks
-        .map((t) => {
-          const hay = `${t.name || ""} ${t.project || ""}`.toLowerCase();
-          const tTokens = new Set((hay.match(/[a-z0-9]{2,}/g) || []).filter((w) => !stopWords.has(w)));
-          let score = 0;
-          for (const tok of tokens) {
-            if (tTokens.has(tok)) score += 1;
-          }
-          return { task: t, score };
-        })
-        .filter((s) => s.score > 0)
-        .sort((a, b) => b.score - a.score);
+      const scored = [];
+      for (const entry of state.taskIndex) {
+        let score = 0;
+        for (const tok of tokens) {
+          if (entry.tokens.has(tok)) score += 1;
+        }
+        if (score > 0) scored.push({ task: entry.task, score });
+      }
+      scored.sort((a, b) => b.score - a.score);
 
       if (scored.length === 1 || (scored.length > 1 && scored[0].score > scored[1].score)) {
         return { status: "matched", task: scored[0].task, uncertaintyNote: null };
@@ -297,31 +324,64 @@
 
     if (!active) return;
 
-    $("tasks-loaded-sub").textContent = state.authenticated
+    $("tasks-loaded-sub").textContent = state.loadingTasks
+      ? "Loading your assigned Asana tasks…"
+      : state.tasksError
+      ? state.tasksError
+      : state.authenticated
       ? `Loaded ${state.tasks.length} incomplete Asana task(s). Nothing posts until you click Approve.`
       : `Preview Mode (${state.tasks.length} sample tasks). Connect Asana above to post live.`;
 
     $("btn-ai-draft").classList.toggle("hidden", !state.llmProvider);
 
     const tbody = $("eod-rows");
-    if (state.rows.length === 0) {
+    if (state.loadingTasks && state.rows.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="6" style="text-align:center; padding:32px; color:#667085;">
-            No check-ins logged for <strong>${escapeHtml(state.date)}</strong> yet. Click the capsule in the bottom-right or hold <span class="kbd">CapsLock</span> to add one.
+          <td colspan="6">
+            <div class="empty-state" role="status" aria-live="polite">
+              <div>Loading your incomplete Asana tasks…</div>
+            </div>
           </td>
         </tr>`;
+    } else if (state.rows.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="6">
+            <div class="empty-state">
+              <div>
+                No check-ins logged for <strong>${escapeHtml(state.date)}</strong> yet.
+                Click below or hold <span class="kbd">CapsLock</span> to add one.
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+                <button type="button" class="btn btn-secondary" id="btn-empty-checkin">+ Log First Check-In</button>
+                ${
+                  state.tasksError
+                    ? `<button type="button" class="btn btn-secondary" id="btn-retry-tasks">Retry Loading Tasks</button>`
+                    : ""
+                }
+              </div>
+            </div>
+          </td>
+        </tr>`;
+      const emptyBtn = $("btn-empty-checkin");
+      if (emptyBtn) emptyBtn.addEventListener("click", openCapsule);
+      const retryBtn = $("btn-retry-tasks");
+      if (retryBtn) retryBtn.addEventListener("click", loadSessionAndTasks);
     } else {
+      const baseTaskOptions = state.tasks.map((t) => ({
+        id: String(t.id),
+        label: `${escapeHtml(t.name)} (${escapeHtml(t.project)})`,
+      }));
       tbody.innerHTML = state.rows
         .map((row, idx) => {
           const needsAttention = !row.taskId || !row.progressNote.trim() || row.status !== "matched";
+          const selectedId = String(row.taskId || "");
           const taskOptions = [
             `<option value="">— Select Asana task —</option>`,
-            ...state.tasks.map(
-              (t) =>
-                `<option value="${escapeHtml(t.id)}" ${t.id === row.taskId ? "selected" : ""}>${escapeHtml(
-                  t.name
-                )} (${escapeHtml(t.project)})</option>`
+            ...baseTaskOptions.map(
+              (opt) =>
+                `<option value="${escapeHtml(opt.id)}"${opt.id === selectedId ? " selected" : ""}>${opt.label}</option>`
             ),
           ].join("");
 
@@ -341,27 +401,25 @@
             <tr class="${needsAttention ? "row-attention" : ""}">
               <td><strong>${escapeHtml(row.hour)}</strong></td>
               <td>
-                <input type="number" min="0.25" max="12" step="0.25" value="${Number(row.duration) || 1}" data-idx="${idx}" data-field="duration" style="width:68px;" />
+                <input type="number" min="0.25" max="12" step="0.25" value="${Number(row.duration) || 1}" data-idx="${idx}" data-field="duration" aria-label="Duration in hours for ${escapeHtml(row.hour)}" style="width:68px;" />
               </td>
               <td>
-                <select data-idx="${idx}" data-field="taskId">${taskOptions}</select>
+                <select data-idx="${idx}" data-field="taskId" aria-label="Asana task for ${escapeHtml(row.hour)}">${taskOptions}</select>
                 ${row.uncertaintyNote ? `<div class="hint">${escapeHtml(row.uncertaintyNote)}</div>` : ""}
               </td>
               <td>
-                <input type="text" value="${escapeHtml(row.progressNote)}" data-idx="${idx}" data-field="progressNote" placeholder="Short progress update..." />
+                <input type="text" value="${escapeHtml(row.progressNote)}" data-idx="${idx}" data-field="progressNote" aria-label="Progress update for ${escapeHtml(row.hour)}" placeholder="Short progress update..." />
               </td>
               <td>
                 ${statusBadge}
                 ${rdBadge}
               </td>
               <td>
-                <button type="button" class="btn btn-ghost" data-delete-idx="${idx}" title="Remove row">✕</button>
+                <button type="button" class="btn btn-ghost" data-delete-idx="${idx}" title="Remove row" aria-label="Remove check-in for ${escapeHtml(row.hour)}">✕</button>
               </td>
             </tr>`;
         })
         .join("");
-
-      bindRowListeners();
     }
 
     updateFooterState();
@@ -418,43 +476,39 @@
     }
   }
 
-  function bindRowListeners() {
-    document.querySelectorAll("[data-idx][data-field]").forEach((el) => {
-      const idx = Number(el.dataset.idx);
-      const field = el.dataset.field;
-      const ev = el.tagName === "SELECT" ? "change" : "input";
+  function handleRowFieldEvent(e) {
+    const el = e.target.closest("[data-idx][data-field]");
+    if (!el) return;
+    const idx = Number(el.dataset.idx);
+    const field = el.dataset.field;
+    const row = state.rows[idx];
+    if (!row) return;
 
-      el.addEventListener(ev, () => {
-        const row = state.rows[idx];
-        if (!row) return;
+    if (field === "taskId" && e.type === "change") {
+      const task = state.taskById.get(String(el.value));
+      row.taskId = task ? task.id : "";
+      row.rdStatus = task ? task.rdStatus : "Unset on Ticket";
+      row.status = task ? "matched" : "unsure";
+      row.uncertaintyNote = task ? null : "Please select an Asana task.";
+      saveRows();
+      render();
+    } else if (field === "duration" && e.type === "input") {
+      row.duration = Math.max(0.25, Number(el.value) || 1);
+      saveRows();
+      updateFooterState();
+    } else if (field === "progressNote" && e.type === "input") {
+      row.progressNote = el.value;
+      saveRows();
+      updateFooterState();
+    }
+  }
 
-        if (field === "taskId") {
-          const task = state.tasks.find((t) => String(t.id) === el.value);
-          row.taskId = task ? task.id : "";
-          row.rdStatus = task ? task.rdStatus : "Unset on Ticket";
-          row.status = task ? "matched" : "unsure";
-          row.uncertaintyNote = task ? null : "Please select an Asana task.";
-          saveRows();
-          render();
-        } else if (field === "duration") {
-          row.duration = Math.max(0.25, Number(el.value) || 1);
-          saveRows();
-          updateFooterState();
-        } else if (field === "progressNote") {
-          row.progressNote = el.value;
-          saveRows();
-          updateFooterState();
-        }
-      });
-    });
-
-    document.querySelectorAll("[data-delete-idx]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.rows.splice(Number(btn.dataset.deleteIdx), 1);
-        saveRows();
-        render();
-      });
-    });
+  function handleRowClickEvent(e) {
+    const btn = e.target.closest("[data-delete-idx]");
+    if (!btn) return;
+    state.rows.splice(Number(btn.dataset.deleteIdx), 1);
+    saveRows();
+    render();
   }
 
   // ---- Server Actions ----
@@ -469,19 +523,27 @@
       state.user = me.user || null;
 
       if (state.authenticated) {
+        state.loadingTasks = true;
+        state.tasksError = null;
+        render();
         const taskRes = await fetch("/api/asana/tasks");
+        state.loadingTasks = false;
         if (taskRes.ok) {
           const taskData = await taskRes.json();
-          state.tasks = Array.isArray(taskData.tasks) ? taskData.tasks : [];
+          setTasks(taskData.tasks);
           if (state.tasks.length === 0) {
             showBanner(
               "Connected to Asana, but you have no incomplete tasks assigned to you yet.",
               "warn"
             );
           }
+        } else {
+          state.tasksError = `Could not load Asana tasks (HTTP ${taskRes.status}).`;
+          showBanner(`${state.tasksError} Try refreshing or reconnecting Asana.`, "err");
         }
       }
     } catch {
+      state.loadingTasks = false;
       // Static file mode
     }
 
@@ -501,7 +563,7 @@
       state.authenticated = false;
       state.previewMode = false;
       state.user = null;
-      state.tasks = [];
+      setTasks([]);
       state.rows = [];
       state.posted = [];
       try {
@@ -553,7 +615,7 @@
       for (const ai of aiEntries) {
         const row = state.rows.find((r) => r.hour === ai.hour);
         if (!row) continue;
-        const matchedTask = state.tasks.find((t) => String(t.id) === String(ai.taskId));
+        const matchedTask = state.taskById.get(String(ai.taskId));
         row.taskId = matchedTask ? matchedTask.id : "";
         row.rdStatus = matchedTask ? matchedTask.rdStatus : "Unset on Ticket";
         row.status = matchedTask && ai.status === "matched" ? "matched" : ai.status || "unsure";
@@ -605,7 +667,7 @@
         const postedAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
         for (const r of data.results || []) {
           const orig = state.rows.find((row) => String(row.taskId) === String(r.taskId) && row.hour === r.hour) || {};
-          const taskObj = state.tasks.find((t) => String(t.id) === String(r.taskId));
+          const taskObj = state.taskById.get(String(r.taskId));
           state.posted.push({
             hour: r.hour || orig.hour || "",
             duration: orig.duration || (r.durationMinutes ? r.durationMinutes / 60 : 1),
@@ -659,9 +721,16 @@
     $("btn-hero-connect").addEventListener("click", handleConnectClick);
     $("btn-preview-sample").addEventListener("click", () => {
       state.previewMode = true;
-      state.tasks = SAMPLE_TASKS.slice();
+      setTasks(SAMPLE_TASKS.slice());
       render();
     });
+
+    const tbody = $("eod-rows");
+    if (tbody) {
+      tbody.addEventListener("input", handleRowFieldEvent);
+      tbody.addEventListener("change", handleRowFieldEvent);
+      tbody.addEventListener("click", handleRowClickEvent);
+    }
 
     $("eod-date").value = state.date;
     $("eod-date").addEventListener("change", (e) => {
@@ -717,9 +786,7 @@
   window.__EOD_HELPERS__ = {
     parseNaturalCheckIn,
     matchTask,
-    setTasks: (tasks) => {
-      state.tasks = tasks;
-    },
+    setTasks,
   };
 
   if (typeof document !== "undefined" && $("btn-asana-connect")) {

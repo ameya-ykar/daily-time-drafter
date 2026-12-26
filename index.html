@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Daily Time Drafter — End-of-Day Asana Review</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>
     :root {
       --bg: #f8fafc;
@@ -92,6 +93,33 @@
     }
 
     .nav-link:hover { color: var(--text); text-decoration: underline; }
+
+    :is(a, button, input, select):focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 28px 16px;
+      color: var(--subtle);
+      text-align: center;
+    }
 
     .btn {
       display: inline-flex;
@@ -600,16 +628,17 @@
       </div>
     </div>
 
-    <div class="topbar-right">
+    <nav class="topbar-right" aria-label="Header navigation">
       <a href="/privacy.html" class="nav-link">Privacy</a>
+      <a href="/terms.html" class="nav-link">Terms</a>
       <a href="/support.html" class="nav-link">Support</a>
-      <button id="btn-asana-connect" class="btn btn-primary">Connect Asana</button>
-    </div>
+      <button id="btn-asana-connect" class="btn btn-primary" type="button">Connect Asana</button>
+    </nav>
   </header>
 
   <main class="container">
     <!-- Status / Error Banner -->
-    <div id="status-banner" class="banner hidden"></div>
+    <div id="status-banner" class="banner hidden" role="status" aria-live="polite"></div>
 
     <!-- Landing / Connect Card (shown before connecting Asana unless Preview Mode is clicked) -->
     <section id="connect-view" class="card hero">
@@ -736,7 +765,7 @@
             <option value="1.5">1.5h</option>
             <option value="2">2.0h</option>
           </select>
-          <button id="btn-close-capsule" class="flow-icon-btn" type="button" title="Close (Esc)">✕</button>
+          <button id="btn-close-capsule" class="flow-icon-btn" type="button" title="Close (Esc)" aria-label="Close quick check-in">✕</button>
         </div>
       </div>
 
