@@ -25,6 +25,8 @@
     user: null,
     tasks: [],
     taskById: new Map(),
+    taskByLabel: new Map(),
+    taskLabelById: new Map(),
     taskIndex: [],
     loadingTasks: false,
     tasksError: null,
@@ -47,16 +49,39 @@
   function setTasks(tasks) {
     state.tasks = Array.isArray(tasks) ? tasks : [];
     state.taskById = new Map();
+    state.taskByLabel = new Map();
+    state.taskLabelById = new Map();
+
+    const baseCounts = new Map();
+    for (const t of state.tasks) {
+      const doneTag = t.completed ? " [Done]" : "";
+      const base = `${t.name || "Untitled task"} (${t.project || "Asana"})${doneTag}`;
+      baseCounts.set(base, (baseCounts.get(base) || 0) + 1);
+    }
+
     state.taskIndex = state.tasks.map((t) => {
       const idStr = String(t.id ?? "");
+      const doneTag = t.completed ? " [Done]" : "";
+      const base = `${t.name || "Untitled task"} (${t.project || "Asana"})${doneTag}`;
+      const label = (baseCounts.get(base) || 0) > 1 ? `${base} [${idStr.slice(-4)}]` : base;
       state.taskById.set(idStr, t);
+      state.taskLabelById.set(idStr, label);
+      state.taskByLabel.set(label.toLowerCase(), t);
       return {
         task: t,
+        label,
         nameLower: (t.name || "").toLowerCase(),
         idLower: idStr.toLowerCase(),
         tokens: tokenize(`${t.name || ""} ${t.project || ""}`),
       };
     });
+
+    const datalist = typeof document !== "undefined" ? $("asana-task-list") : null;
+    if (datalist) {
+      datalist.innerHTML = state.taskIndex
+        .map((entry) => `<option value="${escapeHtml(entry.label)}"></option>`)
+        .join("");
+    }
   }
 
   const $ = (id) => document.getElementById(id);
@@ -262,7 +287,7 @@
     }
 
     const match = matchTask(clean);
-    const existingIdx = state.rows.findIndex((r) => r.hour === parsed.hour);
+    const sameHourCount = state.rows.filter((r) => r.hour === parsed.hour).length;
     const row = {
       id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       hour: parsed.hour,
@@ -275,18 +300,16 @@
       rdStatus: match.task ? match.task.rdStatus : "Unset on Ticket",
     };
 
-    if (existingIdx >= 0) {
-      state.rows[existingIdx] = row;
-    } else {
-      state.rows.push(row);
-      state.rows.sort((a, b) => a.hour.localeCompare(b.hour));
-    }
+    // Never silently overwrite an existing entry in the same hour slot (supports multiple tasks per hour)
+    state.rows.push(row);
+    state.rows.sort((a, b) => a.hour.localeCompare(b.hour));
 
     saveRows();
-    if (parsed.relativeDateUsed || parsed.parsedRange) {
+    if (parsed.relativeDateUsed || parsed.parsedRange || sameHourCount > 0) {
       const dateNote = parsed.relativeDateUsed ? ` for ${parsed.relativeDateUsed} (${state.date})` : "";
-      const timeNote = parsed.parsedRange ? ` at ${parsed.parsedRange}` : "";
-      showBanner(`Logged check-in${timeNote}${dateNote}.`, "ok");
+      const timeNote = parsed.parsedRange ? ` at ${parsed.parsedRange}` : ` at ${parsed.hour}`;
+      const multiNote = sameHourCount > 0 ? " (added alongside existing entry in this slot)" : "";
+      showBanner(`Logged check-in${timeNote}${dateNote}${multiNote}.`, "ok");
     }
     advanceNextHourSelect();
     render();
@@ -329,7 +352,7 @@
       : state.tasksError
       ? state.tasksError
       : state.authenticated
-      ? `Loaded ${state.tasks.length} incomplete Asana task(s). Nothing posts until you click Approve.`
+      ? `Loaded ${state.tasks.length} Asana task(s) (open + completed in last 48h). Nothing posts until you click Approve.`
       : `Preview Mode (${state.tasks.length} sample tasks). Connect Asana above to post live.`;
 
     $("btn-ai-draft").classList.toggle("hidden", !state.llmProvider);
@@ -369,21 +392,11 @@
       const retryBtn = $("btn-retry-tasks");
       if (retryBtn) retryBtn.addEventListener("click", loadSessionAndTasks);
     } else {
-      const baseTaskOptions = state.tasks.map((t) => ({
-        id: String(t.id),
-        label: `${escapeHtml(t.name)} (${escapeHtml(t.project)})`,
-      }));
       tbody.innerHTML = state.rows
         .map((row, idx) => {
           const needsAttention = !row.taskId || !row.progressNote.trim() || row.status !== "matched";
           const selectedId = String(row.taskId || "");
-          const taskOptions = [
-            `<option value="">— Select Asana task —</option>`,
-            ...baseTaskOptions.map(
-              (opt) =>
-                `<option value="${escapeHtml(opt.id)}"${opt.id === selectedId ? " selected" : ""}>${opt.label}</option>`
-            ),
-          ].join("");
+          const selectedLabel = selectedId ? state.taskLabelById.get(selectedId) || "" : "";
 
           const statusBadge =
             row.status === "matched" && row.taskId
@@ -399,12 +412,14 @@
 
           return `
             <tr class="${needsAttention ? "row-attention" : ""}">
-              <td><strong>${escapeHtml(row.hour)}</strong></td>
+              <td>
+                <input type="time" value="${escapeHtml(row.hour)}" data-idx="${idx}" data-field="hour" aria-label="Start time for entry ${idx + 1}" style="width:94px;" />
+              </td>
               <td>
                 <input type="number" min="0.25" max="12" step="0.25" value="${Number(row.duration) || 1}" data-idx="${idx}" data-field="duration" aria-label="Duration in hours for ${escapeHtml(row.hour)}" style="width:68px;" />
               </td>
               <td>
-                <select data-idx="${idx}" data-field="taskId" aria-label="Asana task for ${escapeHtml(row.hour)}">${taskOptions}</select>
+                <input type="search" list="asana-task-list" value="${escapeHtml(selectedLabel)}" data-idx="${idx}" data-field="taskSearch" placeholder="Search Asana tasks…" autocomplete="off" aria-label="Search Asana task for ${escapeHtml(row.hour)}" />
                 ${row.uncertaintyNote ? `<div class="hint">${escapeHtml(row.uncertaintyNote)}</div>` : ""}
               </td>
               <td>
@@ -439,7 +454,12 @@
     if ($("posted-total-badge")) $("posted-total-badge").textContent = `${Number(total.toFixed(2))}h posted`;
     $("posted-list").innerHTML = state.posted
       .map((p) => {
-        const modeLabel = p.mode === "comment_fallback" ? "Task comment" : "Time entry + comment";
+        const modeLabel =
+          p.mode === "comment_fallback"
+            ? "Task comment"
+            : p.mode === "time_entry_only"
+            ? "Time entry only"
+            : "Time entry + comment";
         const asanaUrl = `https://app.asana.com/0/0/${encodeURIComponent(p.taskId)}`;
         return `
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:10px 12px; border:1px solid #abefc6; background:#f6fef9; border-radius:9px;">
@@ -476,6 +496,18 @@
     }
   }
 
+  function resolveTaskFromInput(rawValue, allowSubstringFallback) {
+    const clean = (rawValue || "").trim().toLowerCase();
+    if (!clean) return null;
+    const exact = state.taskByLabel.get(clean);
+    if (exact) return exact;
+    if (!allowSubstringFallback) return null;
+    const matches = state.taskIndex.filter(
+      (entry) => entry.label.toLowerCase().includes(clean) || entry.nameLower.includes(clean)
+    );
+    return matches.length === 1 ? matches[0].task : null;
+  }
+
   function handleRowFieldEvent(e) {
     const el = e.target.closest("[data-idx][data-field]");
     if (!el) return;
@@ -484,14 +516,33 @@
     const row = state.rows[idx];
     if (!row) return;
 
-    if (field === "taskId" && e.type === "change") {
-      const task = state.taskById.get(String(el.value));
-      row.taskId = task ? task.id : "";
-      row.rdStatus = task ? task.rdStatus : "Unset on Ticket";
-      row.status = task ? "matched" : "unsure";
-      row.uncertaintyNote = task ? null : "Please select an Asana task.";
-      saveRows();
-      render();
+    if (field === "taskSearch") {
+      const task = resolveTaskFromInput(el.value, e.type === "change");
+      if (task) {
+        row.taskId = task.id;
+        row.rdStatus = task.rdStatus;
+        row.status = "matched";
+        row.uncertaintyNote = null;
+        saveRows();
+        render();
+      } else if (e.type === "change" || !el.value.trim()) {
+        row.taskId = "";
+        row.rdStatus = "Unset on Ticket";
+        row.status = "unsure";
+        row.uncertaintyNote = el.value.trim()
+          ? "No single task matched. Pick one from the dropdown."
+          : "Please select an Asana task.";
+        saveRows();
+        if (e.type === "change") render();
+        else updateFooterState();
+      }
+    } else if (field === "hour" && e.type === "change") {
+      if (/^\d{2}:\d{2}$/.test(el.value)) {
+        row.hour = el.value;
+        state.rows.sort((a, b) => a.hour.localeCompare(b.hour));
+        saveRows();
+        render();
+      }
     } else if (field === "duration" && e.type === "input") {
       row.duration = Math.max(0.25, Number(el.value) || 1);
       saveRows();
@@ -643,11 +694,13 @@
     btn.textContent = "Posting to Asana…";
 
     try {
+      const postComments = $("chk-post-comments") ? $("chk-post-comments").checked : true;
       const res = await fetch("/api/asana/post-entries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           approved: true,
+          postComments,
           entries: state.rows.map((r) => ({
             date: state.date,
             hour: r.hour,
@@ -660,13 +713,22 @@
       const data = await res.json();
       if (res.ok && data.postedCount > 0) {
         const fallbackCount = (data.results || []).filter((r) => r.mode === "comment_fallback").length;
+        const timeOnlyCount = (data.results || []).filter((r) => r.mode === "time_entry_only").length;
         const modeNote =
           fallbackCount > 0
             ? ` (${fallbackCount} posted as task comment on Free/Starter plan)`
-            : " (native time entry + progress comment)";
+            : timeOnlyCount === data.postedCount
+            ? " (native time entry only)"
+            : " (native time entry + consolidated comment)";
         const postedAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+        // Remove ONLY the rows that actually succeeded; keep any failed rows so user can retry them
+        const remainingRows = state.rows.slice();
         for (const r of data.results || []) {
-          const orig = state.rows.find((row) => String(row.taskId) === String(r.taskId) && row.hour === r.hour) || {};
+          const matchIdx = remainingRows.findIndex(
+            (row) => String(row.taskId) === String(r.taskId) && row.hour === r.hour
+          );
+          const orig = matchIdx >= 0 ? remainingRows.splice(matchIdx, 1)[0] : {};
           const taskObj = state.taskById.get(String(r.taskId));
           state.posted.push({
             hour: r.hour || orig.hour || "",
@@ -678,9 +740,18 @@
             postedAt,
           });
         }
-        showBanner(`Approved & posted ${data.postedCount} entry(s) to Asana${modeNote} ✓`, "ok");
-        state.rows = [];
+        state.rows = remainingRows;
         saveRows();
+
+        const errorCount = Array.isArray(data.errors) ? data.errors.length : 0;
+        if (errorCount > 0) {
+          showBanner(
+            `Posted ${data.postedCount} entry(s)${modeNote}, but ${errorCount} failed and were kept in your draft to retry: ${data.errors[0]?.error || "Unknown error"}`,
+            "warn"
+          );
+        } else {
+          showBanner(`Approved & posted ${data.postedCount} entry(s) to Asana${modeNote} ✓`, "ok");
+        }
         render();
       } else {
         showBanner(

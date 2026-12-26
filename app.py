@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import base64
 from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 import hashlib
 import json
@@ -42,7 +43,8 @@ ASANA_AUTH_URL = "https://app.asana.com/-/oauth_authorize"
 ASANA_TOKEN_URL = "https://app.asana.com/-/oauth_token"
 ASANA_API_BASE = "https://app.asana.com/api/1.0"
 DEFAULT_ASANA_OAUTH_SCOPES = (
-    "users:read workspaces:read projects:read tasks:read tasks:write stories:write time_tracking_entries:read custom_fields:read"
+    "users:read workspaces:read projects:read tasks:read tasks:write stories:write "
+    "time_tracking_entries:read time_tracking_entries:write custom_fields:read"
 )
 
 SESSION_COOKIE_NAME = "dtd_session"
@@ -494,10 +496,12 @@ async def list_asana_tasks(request: Request):
             raise HTTPException(status_code=status, detail="Could not read Asana user profile.")
 
         workspaces = (me_data.get("data") or {}).get("workspaces") or []
+        # Include tasks completed within the last 48 hours so engineers can still log EOD/yesterday work
+        completed_since = (datetime.now(timezone.utc) - timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
         opt_field_sets = (
-            "gid,name,notes,projects.name,custom_fields.name,custom_fields.display_value",
-            "gid,name,notes,projects.name",
-            "gid,name,notes",
+            "gid,name,notes,completed,projects.name,custom_fields.name,custom_fields.display_value",
+            "gid,name,notes,completed,projects.name",
+            "gid,name,notes,completed",
         )
 
         async def _fetch_workspace_tasks(ws: dict[str, Any]) -> list[dict[str, Any]]:
@@ -512,7 +516,7 @@ async def list_asana_tasks(request: Request):
                     params={
                         "assignee": "me",
                         "workspace": ws_gid,
-                        "completed_since": "now",
+                        "completed_since": completed_since,
                         "limit": 100,
                         "opt_fields": fields,
                     },
@@ -526,6 +530,7 @@ async def list_asana_tasks(request: Request):
             for t in t_data.get("data") or []:
                 projects = t.get("projects") or []
                 project_name = projects[0].get("name") if projects else ws_name
+                is_completed = bool(t.get("completed"))
                 ws_tasks.append(
                     {
                         "id": t["gid"],
@@ -533,7 +538,8 @@ async def list_asana_tasks(request: Request):
                         "name": t.get("name") or "Untitled task",
                         "project": project_name,
                         "rdStatus": extract_rd_status(t.get("custom_fields")),
-                        "status": "In Progress",
+                        "status": "Completed" if is_completed else "In Progress",
+                        "completed": is_completed,
                         "notes": (t.get("notes") or "")[:300],
                     }
                 )
@@ -575,8 +581,13 @@ async def post_asana_entries(request: Request):
     if not isinstance(entries, list) or len(entries) > 50:
         raise HTTPException(status_code=400, detail="Invalid entries list (max 50 entries per request).")
 
+    # Optional: allow disabling duplicate comments when native time tracking succeeds
+    post_comments = body.get("postComments", True) is not False
+
     results: list[dict[str, Any]] = []
     errors: list[dict[str, Any]] = []
+    # Consolidate progress comments per task so multiple hourly slots don't spam Asana notifications
+    pending_comments: dict[str, list[dict[str, Any]]] = defaultdict(list)
 
     async with httpx.AsyncClient(timeout=20.0) as http_client:
         for entry in entries:
@@ -594,7 +605,7 @@ async def post_asana_entries(request: Request):
             hour = (entry.get("hour") or "").strip()
             progress_note = (entry.get("progressNote") or "").strip()
             if not progress_note:
-                errors.append({"taskId": task_gid, "error": "Missing progress note."})
+                errors.append({"taskId": task_gid, "hour": hour, "error": "Missing progress note."})
                 continue
 
             # 1. Try native Asana Time Tracking Entry (Advanced / Enterprise workspaces)
@@ -620,36 +631,79 @@ async def post_asana_entries(request: Request):
                     session, "POST", f"/tasks/{task_gid}/time_tracking_entries", json_body=minimal_payload, client=http_client
                 )
 
+            time_ok = t_status in (200, 201)
             time_entry_error = None
-            if t_status not in (200, 201):
+            if not time_ok:
                 time_entry_error = ((t_data.get("errors") or [{}])[0]).get("message") or f"HTTP {t_status}"
 
-            # 2. Always post concise progress comment so the narrative is visible on the task
-            comment_text = f"Daily Time Drafter ({entered_on} {hour} — {duration_hrs:g}h):\n{progress_note}".strip()
-            if t_status not in (200, 201):
-                # Fallback for Free/Starter Asana plans or missing time_tracking write scope
-                mode = "comment_fallback"
-            else:
-                mode = "time_entry_and_comment"
-
-            c_status, c_data, session = await asana_request(
-                session, "POST", f"/tasks/{task_gid}/stories", json_body={"data": {"text": comment_text}}, client=http_client
-            )
-
-            if mode == "time_entry_and_comment" or c_status in (200, 201):
-                results.append(
+            # Queue comment if requested OR if native time tracking failed (Free/Starter fallback)
+            if post_comments or not time_ok:
+                pending_comments[task_gid].append(
                     {
                         "taskId": task_gid,
+                        "enteredOn": entered_on,
                         "hour": hour,
+                        "durationHrs": duration_hrs,
                         "durationMinutes": duration_minutes,
-                        "mode": mode,
+                        "progressNote": progress_note,
+                        "timeOk": time_ok,
                         "timeEntryStatus": t_status,
                         "timeEntryError": time_entry_error,
                     }
                 )
             else:
-                err_msg = ((c_data.get("errors") or [{}])[0]).get("message") or f"HTTP {c_status}"
-                errors.append({"taskId": task_gid, "hour": hour, "error": err_msg})
+                results.append(
+                    {
+                        "taskId": task_gid,
+                        "hour": hour,
+                        "durationMinutes": duration_minutes,
+                        "mode": "time_entry_only",
+                        "timeEntryStatus": t_status,
+                        "timeEntryError": None,
+                    }
+                )
+
+        # 2. Post one consolidated comment per task to avoid notification spam
+        for task_gid, items in pending_comments.items():
+            if len(items) == 1:
+                it = items[0]
+                comment_text = (
+                    f"Daily Time Drafter ({it['enteredOn']} {it['hour']} — {it['durationHrs']:g}h):\n"
+                    f"{it['progressNote']}"
+                ).strip()
+            else:
+                total_hrs = sum(it["durationHrs"] for it in items)
+                date_label = items[0]["enteredOn"] or ""
+                lines = [
+                    f"• [{it['hour']}, {it['durationHrs']:g}h] {it['progressNote']}"
+                    if it["hour"]
+                    else f"• [{it['durationHrs']:g}h] {it['progressNote']}"
+                    for it in items
+                ]
+                header = f"Daily Time Drafter ({date_label} — {total_hrs:g}h total):" if date_label else f"Daily Time Drafter ({total_hrs:g}h total):"
+                comment_text = header + "\n" + "\n".join(lines)
+
+            c_status, c_data, session = await asana_request(
+                session, "POST", f"/tasks/{task_gid}/stories", json_body={"data": {"text": comment_text}}, client=http_client
+            )
+            comment_ok = c_status in (200, 201)
+
+            for it in items:
+                mode = "time_entry_and_comment" if it["timeOk"] else "comment_fallback"
+                if it["timeOk"] or comment_ok:
+                    results.append(
+                        {
+                            "taskId": task_gid,
+                            "hour": it["hour"],
+                            "durationMinutes": it["durationMinutes"],
+                            "mode": mode,
+                            "timeEntryStatus": it["timeEntryStatus"],
+                            "timeEntryError": it["timeEntryError"],
+                        }
+                    )
+                else:
+                    err_msg = ((c_data.get("errors") or [{}])[0]).get("message") or f"HTTP {c_status}"
+                    errors.append({"taskId": task_gid, "hour": it["hour"], "error": err_msg})
 
     logger.info("asana_post_entries completed posted=%d errors=%d", len(results), len(errors))
     resp = JSONResponse(

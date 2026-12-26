@@ -163,7 +163,7 @@
     .container {
       max-width: 980px;
       margin: 28px auto;
-      padding: 0 20px 64px;
+      padding: 0 20px 110px;
     }
 
     .card {
@@ -616,6 +616,60 @@
       font-size: 11.5px;
       color: #94a3b8;
     }
+
+    .footer-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .comment-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .comment-toggle input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+      accent-color: var(--primary);
+    }
+
+    @media (max-width: 640px) {
+      .container {
+        margin: 16px auto;
+        padding: 0 12px 124px;
+      }
+      .card {
+        padding: 16px;
+      }
+      .flow-dock {
+        right: 12px;
+        bottom: 12px;
+      }
+      .flow-overlay {
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        width: auto;
+      }
+      .flow-input-row {
+        flex-wrap: wrap;
+      }
+      .flow-submit-btn {
+        width: 100%;
+        padding: 10px 14px;
+      }
+      .footer-actions {
+        width: 100%;
+        justify-content: space-between;
+      }
+    }
   </style>
 </head>
 <body>
@@ -689,13 +743,15 @@
           </div>
         </div>
 
+        <datalist id="asana-task-list"></datalist>
+
         <div style="overflow-x:auto;">
           <table class="eod-table">
             <thead>
               <tr>
-                <th style="width:74px;">Hour</th>
+                <th style="width:104px;">Hour</th>
                 <th style="width:76px;">Hrs</th>
-                <th style="width:250px;">Asana Task</th>
+                <th style="width:260px;">Asana Task</th>
                 <th>Progress Update</th>
                 <th style="width:120px;">Status</th>
                 <th style="width:42px;"></th>
@@ -707,9 +763,15 @@
 
         <div class="eod-footer">
           <div class="summary-stats" id="eod-summary">0 check-ins logged.</div>
-          <button id="btn-approve-post" class="btn btn-primary" disabled>
-            Approve &amp; Post to Asana
-          </button>
+          <div class="footer-actions">
+            <label class="comment-toggle" title="Uncheck to log native time only on Advanced/Enterprise (Free/Starter always falls back to a comment)">
+              <input id="chk-post-comments" type="checkbox" checked />
+              <span>Also post comment</span>
+            </label>
+            <button id="btn-approve-post" class="btn btn-primary" disabled>
+              Approve &amp; Post to Asana
+            </button>
+          </div>
         </div>
       </section>
 

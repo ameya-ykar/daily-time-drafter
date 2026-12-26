@@ -627,3 +627,112 @@ def test_404_returns_html_for_browser_and_json_for_api(client):
     json_res = client.get("/api/does-not-exist", headers={"Accept": "text/html"})
     assert json_res.status_code == 404
     assert "application/json" in json_res.headers["content-type"]
+
+
+# ---------------------------------------------------------------------------
+# 10. Completed Tasks Window, OAuth Write Scope & Comment Consolidation
+# ---------------------------------------------------------------------------
+
+def test_default_oauth_scopes_include_time_tracking_write():
+    scopes = set(backend.DEFAULT_ASANA_OAUTH_SCOPES.split())
+    assert "time_tracking_entries:read" in scopes
+    assert "time_tracking_entries:write" in scopes
+
+
+def test_tasks_endpoint_includes_recently_completed_tasks(monkeypatch):
+    c = make_authed_client(monkeypatch)
+    seen_params = {}
+
+    async def fake_request(self, method, url, headers=None, params=None, json=None):
+        if url.endswith("/users/me"):
+            return DummyHTTPResponse(
+                200,
+                {"data": {"gid": "u1", "workspaces": [{"gid": "ws1", "name": "Eng"}]}},
+            )
+        if url.endswith("/tasks"):
+            seen_params.update(params or {})
+            return DummyHTTPResponse(
+                200,
+                {
+                    "data": [
+                        {
+                            "gid": "t_done",
+                            "name": "Shipped API fix",
+                            "completed": True,
+                            "notes": "",
+                            "projects": [{"name": "Core"}],
+                            "custom_fields": [],
+                        }
+                    ]
+                },
+            )
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    monkeypatch.setattr(backend.httpx.AsyncClient, "request", fake_request)
+
+    res = c.get("/api/asana/tasks")
+    assert res.status_code == 200
+    assert seen_params["completed_since"] != "now"
+    assert seen_params["completed_since"].endswith("Z")
+    task = res.json()["tasks"][0]
+    assert task["completed"] is True
+    assert task["status"] == "Completed"
+
+
+def test_post_entries_consolidates_multiple_comments_per_task(monkeypatch):
+    c = make_authed_client(monkeypatch)
+    calls = []
+
+    async def fake_request(self, method, url, headers=None, params=None, json=None):
+        calls.append((method, url, json))
+        return DummyHTTPResponse(201, {"data": {"gid": "ok_1"}})
+
+    monkeypatch.setattr(backend.httpx.AsyncClient, "request", fake_request)
+
+    res = c.post(
+        "/api/asana/post-entries",
+        json={
+            "approved": True,
+            "entries": [
+                {"taskId": "t1", "date": "2026-12-26", "hour": "09:00", "duration": 1, "progressNote": "Built parser"},
+                {"taskId": "t1", "date": "2026-12-26", "hour": "10:00", "duration": 1.5, "progressNote": "Added tests"},
+            ],
+        },
+    )
+    assert res.status_code == 200
+    assert res.json()["postedCount"] == 2
+    story_calls = [call for call in calls if call[1].endswith("/stories")]
+    time_calls = [call for call in calls if call[1].endswith("/time_tracking_entries")]
+    assert len(time_calls) == 2
+    assert len(story_calls) == 1
+    assert "2.5h total" in story_calls[0][2]["data"]["text"]
+    assert "Built parser" in story_calls[0][2]["data"]["text"]
+    assert "Added tests" in story_calls[0][2]["data"]["text"]
+
+
+def test_post_entries_skips_comment_when_post_comments_false_and_native_succeeds(monkeypatch):
+    c = make_authed_client(monkeypatch)
+    calls = []
+
+    async def fake_request(self, method, url, headers=None, params=None, json=None):
+        calls.append((method, url, json))
+        return DummyHTTPResponse(201, {"data": {"gid": "ok_1"}})
+
+    monkeypatch.setattr(backend.httpx.AsyncClient, "request", fake_request)
+
+    res = c.post(
+        "/api/asana/post-entries",
+        json={
+            "approved": True,
+            "postComments": False,
+            "entries": [
+                {"taskId": "t1", "date": "2026-12-26", "hour": "09:00", "duration": 1, "progressNote": "Built parser"},
+            ],
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["postedCount"] == 1
+    assert body["results"][0]["mode"] == "time_entry_only"
+    assert len(calls) == 1
+    assert calls[0][1].endswith("/time_tracking_entries")
