@@ -14,7 +14,7 @@ const WORKDAY_HOURS = [
 ];
 
 const DEFAULT_SETTINGS = {
-  appUrl: "https://daily-time-drafter.onrender.com",
+  appUrl: "https://daily-time-drafter-1.onrender.com",
   hotkey: "CommandOrControl+Shift+Space",
   reminderMinutes: 60,
   showDockPill: true,

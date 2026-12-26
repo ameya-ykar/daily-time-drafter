@@ -79,7 +79,7 @@ test("getSuggestedHour picks current workday hour if free, otherwise next open s
 });
 
 test("isAllowedAppUrl blocks dangerous schemes and non-local HTTP URLs", () => {
-  assert.equal(isAllowedAppUrl("https://daily-time-drafter.onrender.com"), true);
+  assert.equal(isAllowedAppUrl("https://daily-time-drafter-1.onrender.com"), true);
   assert.equal(isAllowedAppUrl("http://127.0.0.1:8000"), true);
   assert.equal(isAllowedAppUrl("http://localhost:8000"), true);
 
