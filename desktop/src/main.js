@@ -192,6 +192,7 @@ function ensureEodWindow({ show = true } = {}) {
     show,
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname, "eod-preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -225,14 +226,43 @@ function ensureEodWindow({ show = true } = {}) {
     eodWindow.webContents
       .insertCSS("#floating-dock { display: none !important; }")
       .catch(() => {});
+
+    // Add a clean "Shrink to Mini Check-In" button in the top bar when viewing the app
+    eodWindow.webContents
+      .executeJavaScript(
+        `(() => {
+          if (!window.dtdEodDesktop || document.getElementById("btn-desktop-shrink-mini")) return;
+          const nav = document.querySelector(".topbar-right");
+          if (!nav) return;
+          const btn = document.createElement("button");
+          btn.id = "btn-desktop-shrink-mini";
+          btn.type = "button";
+          btn.className = "btn btn-secondary";
+          btn.textContent = "↙ Mini Check-In";
+          btn.title = "Shrink this window back to the small floating check-in pill";
+          btn.addEventListener("click", () => window.dtdEodDesktop.shrinkToMini());
+          nav.insertBefore(btn, nav.firstChild);
+        })()`,
+        true
+      )
+      .catch(() => {});
+
     flushPendingCheckInsToEod();
     startSyncPollingIfNeeded();
+  });
+
+  eodWindow.on("minimize", () => {
+    if (!isQuitting) {
+      eodWindow.hide();
+      setCapsuleMode("pill");
+    }
   });
 
   eodWindow.on("close", (event) => {
     if (!isQuitting) {
       event.preventDefault();
       eodWindow.hide();
+      setCapsuleMode("pill");
     }
   });
 
@@ -455,6 +485,11 @@ function setupIpc(rebuildTrayMenu) {
     if (mode === "hidden") {
       store.updateSettings({ showDockPill: false });
       rebuildTrayMenu();
+    } else if (mode === "pill") {
+      if (!store.getSettings().showDockPill) {
+        store.updateSettings({ showDockPill: true });
+        rebuildTrayMenu();
+      }
     }
     setCapsuleMode(mode);
     return { ok: true, mode: capsuleMode };
@@ -496,7 +531,20 @@ function setupIpc(rebuildTrayMenu) {
   });
 
   ipcMain.handle("app:open-eod", () => {
+    setCapsuleMode("collapse");
     ensureEodWindow({ show: true });
+    return { ok: true };
+  });
+
+  ipcMain.handle("app:shrink-to-mini", () => {
+    if (eodWindow && !eodWindow.isDestroyed()) {
+      eodWindow.hide();
+    }
+    if (!store.getSettings().showDockPill) {
+      store.updateSettings({ showDockPill: true });
+      rebuildTrayMenu();
+    }
+    setCapsuleMode("pill");
     return { ok: true };
   });
 

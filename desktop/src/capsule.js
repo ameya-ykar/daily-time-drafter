@@ -97,6 +97,10 @@
     window.dtdDesktop.dismissReminder();
   });
 
+  $("btn-shrink-pill").addEventListener("click", () => {
+    window.dtdDesktop.setCapsuleMode("pill");
+  });
+
   $("btn-close").addEventListener("click", () => {
     checkinInput.value = "";
     window.dtdDesktop.setCapsuleMode("collapse");
