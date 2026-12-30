@@ -98,3 +98,36 @@ test("Stopwords prevent 'worked on login bug' from matching unrelated 'on' tasks
   assert.doesNotMatch(match.uncertaintyNote, /Sidebar/);
   assert.doesNotMatch(match.uncertaintyNote, /PagerDuty/);
 });
+
+test("Strips routing/duration preamble: 'I worked on Task 1 for 1 hr. Fixed 4 bugs' -> 'Fixed 4 bugs', 1h", () => {
+  const h = loadEodHelpers();
+  const task1 = { id: "1", name: "Task 1", project: "Demo", rdStatus: "Unset on Ticket" };
+  h.setTasks([task1]);
+
+  const input = "I worked on Task 1 for 1 hr. Fixed 4 bugs";
+  const parsed = h.parseNaturalCheckIn(input, "2026-12-30", "09:00", 2);
+  assert.equal(parsed.duration, 1);
+
+  const match = h.matchTask(input);
+  assert.equal(match.status, "matched");
+  assert.equal(match.task.id, "1");
+
+  const note = h.cleanProgressNote(input, match.task);
+  assert.equal(note, "Fixed 4 bugs");
+});
+
+test("Parses standalone durations and strips prefix with dash/colon separators", () => {
+  const h = loadEodHelpers();
+  const task = { id: "2", name: "OAuth Token Refresh Fix", project: "Auth", rdStatus: "R&D Qualified" };
+  h.setTasks([task]);
+
+  const p1 = h.parseNaturalCheckIn("Spent 30 mins on OAuth Token Refresh Fix: added mutex lock", "2026-12-30", "10:00", 1);
+  assert.equal(p1.duration, 0.5);
+  assert.equal(
+    h.cleanProgressNote("Spent 30 mins on OAuth Token Refresh Fix: added mutex lock", task),
+    "Added mutex lock"
+  );
+
+  // Never empties out a note if only routing text was provided
+  assert.equal(h.cleanProgressNote("Worked on OAuth Token Refresh Fix", task), "Worked on OAuth Token Refresh Fix");
+});

@@ -707,9 +707,33 @@ def test_post_entries_consolidates_multiple_comments_per_task(monkeypatch):
     time_calls = [call for call in calls if call[1].endswith("/time_tracking_entries")]
     assert len(time_calls) == 2
     assert len(story_calls) == 1
-    assert "2.5h total" in story_calls[0][2]["data"]["text"]
-    assert "Built parser" in story_calls[0][2]["data"]["text"]
-    assert "Added tests" in story_calls[0][2]["data"]["text"]
+    comment_body = story_calls[0][2]["data"]["text"]
+    assert "Daily Time Drafter" not in comment_body
+    assert comment_body == "• Built parser\n• Added tests"
+
+
+def test_post_entries_single_comment_has_no_daily_time_drafter_prefix(monkeypatch):
+    c = make_authed_client(monkeypatch)
+    calls = []
+
+    async def fake_request(self, method, url, headers=None, params=None, json=None):
+        calls.append((method, url, json))
+        return DummyHTTPResponse(201, {"data": {"gid": "ok_1"}})
+
+    monkeypatch.setattr(backend.httpx.AsyncClient, "request", fake_request)
+
+    res = c.post(
+        "/api/asana/post-entries",
+        json={
+            "approved": True,
+            "entries": [
+                {"taskId": "t1", "date": "2026-12-30", "hour": "09:00", "duration": 1, "progressNote": "Fixed 4 bugs"},
+            ],
+        },
+    )
+    assert res.status_code == 200
+    assert calls[0][2]["data"]["description"] == "Fixed 4 bugs"
+    assert calls[1][2]["data"]["text"] == "Fixed 4 bugs"
 
 
 def test_post_entries_skips_comment_when_post_comments_false_and_native_succeeds(monkeypatch):

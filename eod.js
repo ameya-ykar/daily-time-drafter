@@ -161,9 +161,100 @@
           parsedRange = `${hour} (${duration}h)`;
         }
       }
+    } else {
+      // Match standalone durations like: "for 1 hr", "for 1.5 hours", "for 30 mins", "spent 2h"
+      const durRegex = /\b(?:for|spent)\s+(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b/i;
+      const dm = text.match(durRegex);
+      if (dm) {
+        const val = Number(dm[1]);
+        const unit = dm[2].toLowerCase();
+        if (!Number.isNaN(val) && val > 0) {
+          const hrs = unit.startsWith("m") ? val / 60 : val;
+          if (hrs >= 0.25 && hrs <= 12) {
+            duration = Number(hrs.toFixed(2));
+            parsedRange = `${duration}h`;
+          }
+        }
+      }
     }
 
     return { date: targetDate, relativeDateUsed, hour, duration, parsedRange };
+  }
+
+  function escapeRegex(str) {
+    return String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  /**
+   * Strips routing/time preamble (e.g. "I worked on Task 1 for 1 hr.") so the posted
+   * Asana progress note contains only the concrete work accomplished (e.g. "Fixed 4 bugs").
+   */
+  function cleanProgressNote(rawText, matchedTask) {
+    const original = (rawText || "").trim();
+    if (!original) return "";
+
+    let s = original;
+
+    // 1. If there are multiple sentences/clauses separated by ". " / " — " / " - " / ": " / "; ",
+    // check if the leading clause is purely routing ("I worked on Task 1 for 1 hr")
+    const taskName = matchedTask && matchedTask.name ? matchedTask.name.trim() : "";
+    const timeRangePattern =
+      "(?:from\\s+)?\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?\\s*(?:to|-|–|—)\\s*\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?";
+    const durPattern = "(?:for|spent)\\s+\\d+(?:\\.\\d+)?\\s*(?:hours?|hrs?|h|minutes?|mins?|m)\\.?";
+    const datePattern = "(?:today|yesterday)";
+
+    // Split leading routing sentence/clause when followed by actual work details
+    const leadSepMatch = s.match(/^([^.!\n;—–:]+?)(?:\.\s+|\s*[—–:]\s+|\s+-\s+|;\s+)([\s\S]+)$/);
+    if (leadSepMatch) {
+      let lead = leadSepMatch[1].trim();
+      const rest = leadSepMatch[2].trim();
+      if (rest) {
+        // Test if `lead` is just routing/time/task-name boilerplate
+        let residual = lead;
+        if (taskName) {
+          residual = residual.replace(new RegExp(escapeRegex(taskName), "ig"), " ");
+        }
+        residual = residual
+          .replace(new RegExp(timeRangePattern, "ig"), " ")
+          .replace(new RegExp(durPattern, "ig"), " ")
+          .replace(new RegExp(`\\b${datePattern}\\b`, "ig"), " ")
+          .replace(/\b(?:i|we|was|were|have|had|worked|working|spent|logged|log|on|the|a|an|my|this|that|task|ticket|for|in|at|to|from)\b/gi, " ")
+          .replace(/[^a-z0-9]/gi, "");
+        if (residual.length === 0) {
+          s = rest;
+        }
+      }
+    }
+
+    // 2. Also strip leading inline routing prefix when there is no punctuation separator
+    // e.g. "Task 1 — fixed 4 bugs" or "I worked on Task 1 for 1 hr fixed 4 bugs"
+    if (s === original && taskName) {
+      const taskPrefixRe = new RegExp(
+        `^(?:(?:i|we)\\s+)?(?:(?:worked|working|spent\\s+\\d+(?:\\.\\d+)?\\s*(?:hours?|hrs?|h|minutes?|mins?|m))\\s+)?(?:on\\s+)?${escapeRegex(
+          taskName
+        )}(?:\\s+(?:${timeRangePattern}|${durPattern}|${datePattern}))*\\s*(?:[.,;:\\-–—]+\\s*)?`,
+        "i"
+      );
+      const stripped = s.replace(taskPrefixRe, "").trim();
+      if (stripped.length >= 3) {
+        s = stripped;
+      }
+    }
+
+    // 3. Strip trailing standalone duration/date/range tags (e.g. "Fixed 4 bugs for 1 hr yesterday")
+    const withoutTrailing = s
+      .replace(new RegExp(`\\s*(?:,\\s*)?(?:${timeRangePattern}|${durPattern}|\\b${datePattern}\\b)\\s*\\.?$`, "i"), "")
+      .trim();
+    if (withoutTrailing.length >= 3) {
+      s = withoutTrailing;
+    }
+
+    // Capitalize first letter if lowercase after stripping prefix
+    if (s && /^[a-z]/.test(s)) {
+      s = s.charAt(0).toUpperCase() + s.slice(1);
+    }
+
+    return s || original;
   }
 
   function storageKey(dateStr) {
@@ -287,6 +378,7 @@
     }
 
     const match = matchTask(clean);
+    const cleanedNote = cleanProgressNote(clean, match.task);
     const sameHourCount = state.rows.filter((r) => r.hour === parsed.hour).length;
     const row = {
       id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -294,7 +386,7 @@
       duration: parsed.duration,
       rawText: clean,
       taskId: match.task ? match.task.id : "",
-      progressNote: clean,
+      progressNote: cleanedNote,
       status: match.status,
       uncertaintyNote: match.uncertaintyNote,
       rdStatus: match.task ? match.task.rdStatus : "Unset on Ticket",
@@ -330,9 +422,8 @@
     $("eod-workspace").classList.toggle("hidden", !active);
     $("floating-dock").classList.toggle("hidden", !active);
 
-    const nextHour = $("checkin-hour") ? $("checkin-hour").value : "09:00";
     if ($("capsule-btn-label")) {
-      $("capsule-btn-label").textContent = `Check-In (${nextHour})`;
+      $("capsule-btn-label").textContent = "Quick Check-In";
     }
 
     const connectBtn = $("btn-asana-connect");
@@ -770,9 +861,8 @@
   // ---- CapsLock Quick Check-in Shortcut & Bottom-Right Floating Capsule ----
   function openCapsule() {
     if (!state.authenticated && !state.previewMode) return;
-    const hour = $("checkin-hour") ? $("checkin-hour").value : "09:00";
     if ($("capsule-modal-title")) {
-      $("capsule-modal-title").textContent = `Quick Check-In — ${hour} slot`;
+      $("capsule-modal-title").textContent = "Quick Check-In";
     }
     $("floating-dock").classList.add("hidden");
     $("capsule-modal").classList.remove("hidden");
@@ -811,12 +901,12 @@
       render();
     });
 
-    $("checkin-hour").addEventListener("change", (e) => {
+    $("checkin-hour").addEventListener("change", () => {
       if ($("capsule-modal-title")) {
-        $("capsule-modal-title").textContent = `Quick Check-In — ${e.target.value} slot`;
+        $("capsule-modal-title").textContent = "Quick Check-In";
       }
       if ($("capsule-btn-label")) {
-        $("capsule-btn-label").textContent = `Check-In (${e.target.value})`;
+        $("capsule-btn-label").textContent = "Quick Check-In";
       }
     });
 
@@ -856,6 +946,7 @@
 
   window.__EOD_HELPERS__ = {
     parseNaturalCheckIn,
+    cleanProgressNote,
     matchTask,
     setTasks,
   };

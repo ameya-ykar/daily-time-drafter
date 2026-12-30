@@ -43,9 +43,9 @@
       hourSelect.value = slot;
     }
 
-    pillLabel.textContent = `Check-In (${slot})`;
-    barTitle.textContent = `Quick Check-In — ${hourSelect.value} slot`;
-    nudgeHeading.textContent = `Quick check-in for ${slot}?`;
+    pillLabel.textContent = "Quick Check-In";
+    barTitle.textContent = "Quick Check-In";
+    nudgeHeading.textContent = "Quick check-in?";
     pillHotkey.textContent = formatHotkeyLabel(st.hotkey);
 
     const loggedCount = Number(st.todayCount || 0);
@@ -67,13 +67,13 @@
 
     if (st.mode === "expanded") {
       hourSelect.value = slot;
-      barTitle.textContent = `Quick Check-In — ${slot} slot`;
+      barTitle.textContent = "Quick Check-In";
       setTimeout(() => checkinInput.focus(), 30);
     }
   }
 
   hourSelect.addEventListener("change", () => {
-    barTitle.textContent = `Quick Check-In — ${hourSelect.value} slot`;
+    barTitle.textContent = "Quick Check-In";
   });
 
   $("pill-open-btn").addEventListener("click", () => {
