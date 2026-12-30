@@ -633,10 +633,12 @@ def test_404_returns_html_for_browser_and_json_for_api(client):
 # 10. Completed Tasks Window, OAuth Write Scope & Comment Consolidation
 # ---------------------------------------------------------------------------
 
-def test_default_oauth_scopes_include_time_tracking_write():
+def test_default_oauth_scopes_are_valid_asana_scopes():
     scopes = set(backend.DEFAULT_ASANA_OAUTH_SCOPES.split())
     assert "time_tracking_entries:read" in scopes
-    assert "time_tracking_entries:write" in scopes
+    assert "tasks:write" in scopes
+    # Asana OAuth does not define a time_tracking_entries:write scope (rejects with invalid_scope)
+    assert "time_tracking_entries:write" not in scopes
 
 
 def test_tasks_endpoint_includes_recently_completed_tasks(monkeypatch):

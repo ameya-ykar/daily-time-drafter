@@ -44,7 +44,7 @@ ASANA_TOKEN_URL = "https://app.asana.com/-/oauth_token"
 ASANA_API_BASE = "https://app.asana.com/api/1.0"
 DEFAULT_ASANA_OAUTH_SCOPES = (
     "users:read workspaces:read projects:read tasks:read tasks:write stories:write "
-    "time_tracking_entries:read time_tracking_entries:write custom_fields:read"
+    "time_tracking_entries:read custom_fields:read"
 )
 
 SESSION_COOKIE_NAME = "dtd_session"
